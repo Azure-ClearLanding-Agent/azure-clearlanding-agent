@@ -31,6 +31,18 @@ CL_STATUS = [
     ("manual", "Manual review", "var(--panel-2)"),
 ]
 CL_LABEL = {k: v for k, v, _ in CL_STATUS}
+LAYER_STATUS = [
+    ("met", "Met", "var(--good)"),
+    ("partial", "Partially met", "var(--serious)"),
+    ("gap", "Gap", "var(--critical)"),
+    ("unknown", "No evidence", "var(--rule-strong)"),
+    ("manual", "Manual review", "var(--panel-2)"),
+    ("not_applicable", "Not applicable", "var(--neutral)"),
+]
+LAYER_LABEL = {k: v for k, v, _ in LAYER_STATUS}
+LAYER_CHIP = {"met": "pass", "partial": "partial", "gap": "fail", "unknown": "not_assessed", "manual": "manual",
+              "not_applicable": "not_applicable"}
+PHASE_LABEL = {"now": "Now", "next": "Next", "later": "Later"}
 
 
 def esc(value: Any) -> str:
@@ -127,6 +139,17 @@ def status_chip(status: str) -> str:
 
 def cl_chip(status: str) -> str:
     return chip(status, CL_LABEL.get(status, status))
+
+
+def layer_chip(status: str) -> str:
+    return chip(LAYER_CHIP.get(status, "info"), LAYER_LABEL.get(status, status))
+
+
+def money(value: Any, currency: str = "") -> str:
+    try:
+        return f"{currency} {int(round(float(value))):,}".strip()
+    except (TypeError, ValueError):
+        return "–"
 
 
 def fmt_int(n: Any) -> str:
@@ -286,16 +309,22 @@ class Report:
         self.cl = util.read_json(run_dir / "analysis" / "checklists.assessed.json", None) or \
             util.read_json(run_dir / "checklists" / "results.json", None)
         self.inv = util.read_json(run_dir / "inventory.json", None) or {}
+        self.layers = (util.read_json(run_dir / "analysis" / "layers.json", {}) or {}).get("layers") or {}
+        self.control_ids = {c.get("id") for res in self.layers.values() for c in res.get("controls") or []}
         from .insights import load, sanitize, validate
         self.ai, self.ai_problems = load(run_dir / "analysis" / "ai-insights.json")
         if self.ai is not None:
-            self.ai_problems = validate(self.ai, self.f)
+            self.ai_problems = validate(self.ai, self.f, control_ids=self.control_ids)
             self.ai = sanitize(self.ai)  # the report renders even when the file has problems
         self.tenant = self.f.get("tenant") or self.run.get("tenant") or {}
         self.facts = self.f.get("facts") or {}
         self.findings = self.f.get("findings") or []
         self.by_id = {x["id"]: x for x in self.findings}
         self.scores = self.f.get("scores") or {}
+        from .intake import for_run
+        self.intake = for_run(run_dir, self.run)
+        self.intake_answered = (run_dir / "intake.json").exists()
+        self.plan = util.read_json(run_dir / "analysis" / "remediation-plan.json", None)
 
     # -- helpers --
     @property
@@ -515,7 +544,7 @@ class Report:
         if self.ai and self.ai.get("keyRisks"):
             for r in self.ai["keyRisks"]:
                 sev = (r.get("severity") or "medium").lower()
-                refs = "".join(self.finding_link(i) for i in r.get("relatedFindings") or [])
+                refs = "".join(self.control_link(i) for i in r.get("relatedFindings") or [])
                 dom = scoring.DOMAINS.get(r.get("domain") or "", {}).get("name", "")
                 cards.append(f"""
 <div class="card risk {esc(sev)}">{sev_chip(sev)} <span class="label" style="margin-left:6px">{esc(dom)}</span>
@@ -573,7 +602,7 @@ class Report:
         for p in phases[:3]:
             lis = []
             for it in p.get("items") or []:
-                refs = " ".join(self.finding_link(i) for i in it.get("relatedFindings") or [])
+                refs = " ".join(self.control_link(i) for i in it.get("relatedFindings") or [])
                 meta = " · ".join(v for v in (f"effort {it['effort']}" if it.get("effort") else "",
                                                it.get("owner") or "") if v)
                 lis.append(f'<li><div><b>{esc(it.get("title"))}</b></div><div class="small ink2">{esc(it.get("detail"))}</div>'
@@ -592,6 +621,201 @@ class Report:
   <div class="section-head"><div><h2>Remediation roadmap</h2><p>{esc(origin)}</p></div></div>
   <div class="roadmap">{''.join(cols)}</div>
   {quick}
+</section>"""
+
+    # -- scope (questionnaire answers) --
+    def scope_section(self) -> str:
+        from . import intake as intake_mod
+        rows = intake_mod.summary_rows(self.intake)
+        origin = ("Answers to the intake questionnaire; they decided the checklists, layers and documents of this "
+                  "assessment." if self.intake_answered else
+                  "No questionnaire was answered for this run, so the defaults applied.")
+        dl = "".join(f"<dt>{esc(q)}</dt><dd>{esc(a)}</dd>" for q, a in rows if a != "-")
+        return f"""
+<section class="block compact" id="scope">
+  <div class="section-head"><div><h2>Assessment scope</h2><p>{esc(origin)}</p></div></div>
+  <div class="card pad"><dl class="kv scope-kv">{dl}</dl></div>
+</section>"""
+
+    # -- layers (sovereignty, AI security, migration) --
+    def control_link(self, cid: str) -> str:
+        if cid in self.control_ids:
+            return f'<a class="fid" href="#C-{esc(cid)}">{esc(cid)}</a>'
+        return self.finding_link(cid)
+
+    def layer_section(self, res: Dict[str, Any]) -> str:
+        key = res.get("key") or ""
+        counts = res.get("counts") or {}
+        groups = []
+        for g in res.get("groups") or []:
+            sel = '<span class="assist">selected target</span>' if g.get("selected") else ""
+            groups.append(f'<div class="card pad lg-card{" selected" if g.get("selected") else ""}">'
+                          f'<div class="lg-head"><h3>{esc(g.get("title") or g.get("key"))}</h3>{sel}</div>'
+                          f'<p class="small ink2" style="margin:6px 0 10px">{esc(g.get("description") or "")}</p>'
+                          f'{meter(g.get("score"), g.get("title") or "")}'
+                          f'{stacked(g.get("counts") or {}, LAYER_STATUS, "controls", cls="stackbar mini")}</div>')
+        commentary = ""
+        if self.ai and (self.ai.get("layerCommentary") or {}).get(key):
+            commentary = (f'<div class="card pad" style="margin-top:16px"><div class="ai-badge">AI analysis · '
+                          f'{esc(self.ai.get("generatedBy") or "GitHub Copilot")}</div><div style="height:10px"></div>'
+                          f'<div class="prose">{md(self.ai["layerCommentary"][key])}</div></div>')
+        group_title = {g.get("key"): g.get("title") for g in res.get("groups") or []}
+        by_group: Dict[Any, List[str]] = {}
+        for a in res.get("actions") or []:
+            refs = " ".join(self.control_link(c) for c in a.get("controls") or [])
+            meta = " · ".join(v for v in (PHASE_LABEL.get(a.get("phase") or "", a.get("phase") or ""),
+                                           f"effort {a['effort']}" if a.get("effort") else "") if v)
+            by_group.setdefault(a.get("group") if a.get("group") in group_title else None, []).append(
+                f'<li><div><b>{esc(a.get("title"))}</b></div><div class="small ink2">{esc(a.get("detail"))}</div>'
+                f'<div class="meta">{esc(meta)} {refs}</div></li>')
+        cols = []
+        for gkey, lis in sorted(by_group.items(), key=lambda kv: list(group_title).index(kv[0])
+                                if kv[0] in group_title else len(group_title)):
+            head = "What you need to do" + (f" – {group_title[gkey]}" if gkey in group_title else "")
+            cols.append(f'<div class="card phase layer-actions"><h3>{esc(head)}</h3><ol>{"".join(lis)}</ol></div>')
+        actions_html = f'<div class="layer-groups">{"".join(cols)}</div>' if cols else ""
+        rows = []
+        order = {"gap": 0, "partial": 1, "unknown": 2, "manual": 3, "met": 4, "not_applicable": 5}
+        controls = sorted(res.get("controls") or [], key=lambda c: (
+            [g.get("key") for g in res.get("groups") or []].index(c.get("group"))
+            if c.get("group") in group_title else 99, order.get(c.get("status"), 9),
+            scoring.SEVERITY_ORDER.get(c.get("severity") or "medium", 9), c.get("id") or ""))
+        for c in controls:
+            refs = " ".join(self.finding_link(f) for f in c.get("relatedFindings") or [])
+            fw = c.get("frameworks") or {}
+            fw_txt = " · ".join(f"{k.replace('_', ' ').upper()}: {', '.join(v) if isinstance(v, list) else v}"
+                                for k, v in fw.items() if v)
+            ref_links = " · ".join(f'<a href="{esc(safe_url(r.get("url")))}" target="_blank" rel="noopener">'
+                                   f'{esc(r.get("title") or "Learn more")}</a>'
+                                   for r in c.get("references") or [] if safe_url(r.get("url")))
+            ev_tbl = ""
+            et = c.get("evidenceTable") or {}
+            if et.get("rows"):
+                ev_tbl = data_table(et.get("columns") or [], et["rows"][:25])
+                if (et.get("total") or 0) > min(len(et["rows"]), 25):
+                    ev_tbl += f'<div class="trunc-note">{min(len(et["rows"]), 25)} of {et["total"]:,} rows shown.</div>'
+            req = f'<p>{esc(c["requirement"])}</p>' if c.get("requirement") else ""
+            detail = (f'{req}{ev_tbl}'
+                      f'<div class="small muted" style="margin-top:6px">{esc(fw_txt)}</div>'
+                      f'<div class="small" style="margin-top:6px">{refs} {ref_links}</div>')
+            text = " ".join(str(v) for v in (c.get("id"), c.get("title"), c.get("evidence"), c.get("action"))).lower()
+            rows.append(f"""
+<tr class="ctl-row" id="C-{esc(c.get('id'))}" data-status="{esc(c.get('status'))}" data-text="{esc(text[:2000])}">
+  <td>{layer_chip(c.get('status') or '')}</td><td>{sev_chip(c.get('severity') or 'medium')}</td>
+  <td><button type="button" class="row-toggle" aria-expanded="false"><b>{esc(c.get('id'))}</b> {esc(c.get('title'))}</button>
+    <div class="small muted">{esc(group_title.get(c.get('group'), c.get('group') or ''))}</div>
+    <div class="small ink2" style="margin-top:4px">{esc(c.get('evidence'))}</div></td>
+  <td class="small">{esc(c.get('action') if c.get('status') not in ('met', 'not_applicable') else '')}</td>
+</tr>
+<tr class="detail-row" hidden><td colspan="4">{detail}</td></tr>""")
+        table = (f'<div class="tbl-wrap" style="margin-top:16px;max-height:none"><table class="data ctl-table"><thead><tr>'
+                 f'<th>Status</th><th>Severity</th><th>Requirement and evidence</th><th>Action</th></tr></thead>'
+                 f'<tbody>{"".join(rows)}</tbody></table></div>') if rows else ""
+        notes = "".join(f"<li>{esc(n)}</li>" for n in res.get("notes") or [])
+        notes_html = f'<div class="card pad" style="margin-top:16px"><h3>Notes</h3><ul class="small">{notes}</ul></div>' \
+            if notes else ""
+        score = res.get("score")
+        head = (f'<div class="card pad layer-head"><div class="lh-score"><div class="label">{esc(res.get("title"))} score'
+                f'</div><div class="hero-num">{fmt_score(score)}<small>/ 100</small></div></div>'
+                f'<div class="lh-body"><div class="prose small">{md(res.get("summary") or "")}</div>'
+                f'{stacked(counts, LAYER_STATUS, "controls")}{legend(counts, LAYER_STATUS)}</div></div>')
+        return f"""
+<section class="block" id="layer-{esc(key)}">
+  <div class="section-head"><div><h2>{esc(res.get('title'))}</h2>
+  <p>{esc(LAYER_INTRO.get(key, ''))}</p></div></div>
+  {head}
+  <div class="layer-groups">{''.join(groups)}</div>
+  {commentary}
+  {actions_html}
+  {self.layer_extra(res)}
+  {table}
+  {notes_html}
+</section>"""
+
+    def layer_extra(self, res: Dict[str, Any]) -> str:
+        """Layer-specific evidence tables (`extra`): lists of records become tables, flat objects key/value lists."""
+        cards = []
+        for name, value in (res.get("extra") or {}).items():
+            title = EXTRA_TITLES.get(name) or humanize(name)
+            body = _extra_html(value)
+            if body:
+                wide = isinstance(value, list) and value and isinstance(value[0], dict) and len(value[0]) > 4
+                cards.append(f'<div class="card pad extra-card{" wide" if wide else ""}"><h3>{esc(title)}</h3>'
+                             f'<div style="margin-top:10px">{body}</div></div>')
+        return f'<div class="extras">{"".join(cards)}</div>' if cards else ""
+
+    # -- remediation plan --
+    def plan_section(self) -> str:
+        p = self.plan
+        if not p or not p.get("workPackages"):
+            return ""
+        cur = p.get("currency") or ""
+        t = p.get("totals") or {}
+        tiles = [("Work packages", fmt_int(len(p["workPackages"])), f"{t.get('tasks', 0):,} tasks"),
+                 ("Partner effort", f"{t.get('days', 0):,.1f}", "person-days"),
+                 ("Estimate", money(t.get("costWithContingency"), cur), f"incl. {p.get('contingencyPct', 0):g}% contingency"),
+                 ("Duration", f"{p.get('durationWeeks')}", "weeks")]
+        tiles_html = "".join(f'<div class="sev-tile"><div class="label">{esc(k)}</div><div class="value">{esc(v)}</div>'
+                             f'<div class="small ink2">{esc(h)}</div></div>' for k, v, h in tiles)
+        summary = ""
+        if self.ai and self.ai.get("planSummary"):
+            summary = (f'<div class="card pad" style="margin-top:16px"><div class="ai-badge">AI analysis · '
+                       f'{esc(self.ai.get("generatedBy") or "GitHub Copilot")}</div><div style="height:10px"></div>'
+                       f'<div class="prose">{md(self.ai["planSummary"])}</div></div>')
+        weeks = max(1, int(p.get("durationWeeks") or 1))
+        bars = []
+        for w in p["workPackages"]:
+            left = 100 * (w["startWeek"] - 1) / weeks
+            width = 100 * w["durationWeeks"] / weeks
+            bars.append(f'<tr><td class="nowrap"><b>{esc(w["id"])}</b></td><td class="small">{esc(w["title"])}</td>'
+                        f'<td class="gantt-cell"><div class="gantt-track"><div class="gantt-bar ph-{esc(w["phase"])}" '
+                        f'style="left:{left:.2f}%;width:{max(width, 1.5):.2f}%" data-tip="{esc(w["id"])}|weeks '
+                        f'{w["startWeek"]}–{w["endWeek"]}"></div></div></td>'
+                        f'<td class="num nowrap small">{w["startWeek"]}–{w["endWeek"]}</td></tr>')
+        ticks = "".join(f'<span style="left:{100 * (k - 1) / weeks:.2f}%">{k}</span>' for k in range(1, weeks + 1, 4 if weeks > 16 else 2))
+        gantt = (f'<div class="card pad" style="margin-top:16px"><h3>Schedule</h3><p class="small ink2" style="margin:4px 0 10px">'
+                 f'Weeks from the project start{" (" + esc(p["startDate"]) + ")" if p.get("startDate") else ""}; a work '
+                 f'package starts when the ones it depends on are finished.</p><div class="tbl-wrap" style="max-height:none">'
+                 f'<table class="data gantt"><thead><tr><th>WP</th><th>Work package</th><th class="gantt-cell"><div class="gantt-ticks">'
+                 f'{ticks}</div></th><th class="num">Weeks</th></tr></thead><tbody>{"".join(bars)}</tbody></table></div></div>')
+        wp_rows = [[w["id"], w["title"], PHASE_LABEL.get(w["phase"], w["phase"]), ", ".join(w.get("dependsOn") or []) or "–",
+                    len(w["tasks"]), w["days"], money(w["cost"], cur)] for w in p["workPackages"]]
+        wp_table = data_table(["ID", "Work package", "Phase", "Depends on", "Tasks", "Days", "Cost"], wp_rows,
+                              numeric=[4, 5, 6], cls="data wp-table", label="Work packages")
+        role_rows = [[r["title"], money(r["rate"], cur), f"{r['days']:,.1f}", money(r["cost"], cur)] for r in p.get("roles") or []]
+        role_rows += [["Subtotal", "", f"{t.get('days', 0):,.1f}", money(t.get("cost"), cur)],
+                      [f"Contingency {p.get('contingencyPct', 0):g}%", "", "", money(t.get("contingency"), cur)],
+                      ["Total estimate", "", f"{t.get('daysWithContingency', 0):,.1f}", money(t.get("costWithContingency"), cur)]]
+        roles = data_table(["Role", "Day rate", "Days", "Cost"], role_rows, numeric=[1, 2, 3], cls="data est-table",
+                           label="Partner effort and cost by role")
+        phase_rows = [[ph["title"].split(" - ", 1)[-1], ph["workPackages"], f"{ph['days']:,.1f}", money(ph["cost"], cur),
+                       f"{ph['startWeek']}–{ph['endWeek']}"] for ph in p.get("phases") or []]
+        phases = data_table(["Phase", "WPs", "Days", "Cost", "Weeks"], phase_rows, numeric=[1, 2, 3],
+                            label="Estimate by phase (before contingency)")
+        assumptions = "".join(f"<li>{esc(a)}</li>" for a in p.get("assumptions") or [])
+        exclusions = "".join(f"<li>{esc(a)}</li>" for a in p.get("exclusions") or [])
+        method = "".join(f"<li>{esc(a)}</li>" for a in (p.get("method") or {}).get("text") or [])
+        partner = f" by {esc(p['partner'])}" if p.get("partner") else ""
+        return f"""
+<section class="block" id="plan">
+  <div class="section-head"><div><h2>Remediation project plan</h2>
+  <p>Work packages that close the gaps above, sequenced Now / Next / Later, with an indicative partner time and cost
+  estimate{partner} (range {esc(money(t.get('rangeLow'), cur))} – {esc(money(t.get('rangeHigh'), cur))}). The Word document
+  "Remediation project plan" has every task, deliverable and acceptance criterion.</p></div></div>
+  <div class="sev-tiles">{tiles_html}</div>
+  {summary}
+  <div class="card pad" style="margin-top:16px"><h3>Work packages</h3><div style="margin-top:10px">{wp_table}</div></div>
+  {gantt}
+  <div class="grid-2" style="margin-top:16px">
+    <div class="card pad"><h3>Partner time and cost by role</h3><div style="margin-top:10px">{roles}</div></div>
+    <div class="card pad"><h3>Estimate by phase</h3><p class="small ink2" style="margin:4px 0 0">Before contingency.</p>
+      <div style="margin-top:10px">{phases}</div></div>
+  </div>
+  <div class="grid-2" style="margin-top:16px">
+    <div class="card pad"><h3>Assumptions</h3><ul class="small">{assumptions}</ul>
+      <h3 style="margin-top:14px">Not included</h3><ul class="small">{exclusions}</ul></div>
+    <div class="card pad"><h3>Estimation method</h3><ul class="small">{method}</ul></div>
+  </div>
 </section>"""
 
     # -- findings --
@@ -702,12 +926,16 @@ class Report:
                                  f'tenant evidence (marked <span class="assist">via finding</span>).</p>')
             score = s.get("score")
             rc = s.get("resourceCompliance") or {}
+            owner = (self.layers.get(c["layer"]) or {}).get("title") or c["layer"].replace("_", " ") if c.get("layer") else ""
+            owner_note = (f'<p class="small ink2" style="margin:6px 0 0">Scored in the <a href="#layer-{esc(c["layer"])}">'
+                          f'{esc(owner)}</a> layer, not in the design-area scores.</p>') if owner else ""
             cards.append(f"""
 <div class="card cl-card" id="cl-{esc(c['key'])}">
   <div class="cl-head"><h3>{esc(c['title'])}</h3><span class="label">{esc(c.get('state') or '')} {esc(c.get('timestamp') or '')}</span>
     <span class="score" data-tip="Severity-weighted share of evaluated items that pass">{fmt_score(score)}<small>% items passing</small></span></div>
   <p class="small ink2" style="margin:6px 0 0">{s['items']:,} items · {s['automated']:,} with Resource Graph queries · {s['evaluated']:,} evaluated against resources
   {f"· resource-level compliance {fmt_score(rc.get('percent'))}% ({rc.get('compliant', 0):,} of {rc.get('compliant', 0) + rc.get('nonCompliant', 0):,} resource checks)" if rc.get('percent') is not None else ''}</p>
+  {owner_note}
   {stacked(sc)}
   {legend(sc)}
   {assisted_note}
@@ -946,7 +1174,7 @@ class Report:
       </ol></div>
     <div class="card pad"><h3>Run details</h3>
       <dl class="kv" style="margin-top:12px">
-        <dt>Run folder</dt><dd class="mono">{esc(self.dir)}</dd>
+        <dt>Run folder</dt><dd class="mono">{esc(self.dir.name)}</dd>
         <dt>Generated</dt><dd>{esc(self.f.get('generatedAt'))}</dd>
         <dt>Tool</dt><dd>{esc(TOOL_NAME)} {esc(__version__)} (GitHub Copilot CLI plugin)</dd>
         <dt>Signed-in identity</dt><dd>{esc(((stage.get('prepare') or {}).get('account')) or '–')}</dd>
@@ -980,6 +1208,13 @@ class Report:
                  ("Policy assignments", facts.get("policyAssignments")), ("Role assignments", facts.get("roleAssignments")),
                  ("High-severity gaps", gaps), ("Checklist items tested", evaluated if facts.get("checklistQueries") else None)]
         stats_html = "".join(f'<div><div class="n">{fmt_int(v)}</div><div class="k">{esc(k)}</div></div>' for k, v in stats)
+        extra_stats = [(res.get("title") or k, fmt_score(res.get("score"))) for k, res in self.layers.items()]
+        if self.plan and self.plan.get("workPackages"):
+            t = self.plan.get("totals") or {}
+            extra_stats.append(("Remediation estimate", money(t.get("costWithContingency"), self.plan.get("currency") or "")))
+        if extra_stats:
+            stats_html += "".join(f'<div><div class="n s">{esc(v)}</div><div class="k">{esc(k)}</div></div>'
+                                  for k, v in extra_stats)
         verdict = ""
         if self.ai and self.ai.get("overallAssessment"):
             verdict = (f'<div class="pc-verdict"><div class="q">{esc(self.ai["overallAssessment"])}</div>'
@@ -1021,14 +1256,18 @@ class Report:
     def print_toc(self) -> str:
         """Contents page of the PDF. Page numbers come from the first print pass and are only shown in the exported
         PDF (html.pdf-export), because a reader's own browser may paginate differently."""
-        sections = [("summary", "Executive summary", []), ("scores", "Scores by design area", []),
-                    ("risks", "Top risks", []), ("roadmap", "Remediation roadmap", []),
-                    ("findings", "Findings", [(f"dom-{k}", m["name"]) for k, m in scoring.DOMAINS.items()
+        sections = [("summary", "Executive summary", []), ("scope", "Assessment scope", []),
+                    ("scores", "Scores by design area", []),
+                    ("risks", "Top risks", []), ("roadmap", "Remediation roadmap", [])]
+        sections += [(f"layer-{k}", res.get("title") or k, []) for k, res in self.layers.items()]
+        if self.plan and self.plan.get("workPackages"):
+            sections.append(("plan", "Remediation project plan", []))
+        sections += [("findings", "Findings", [(f"dom-{k}", m["name"]) for k, m in scoring.DOMAINS.items()
                                               if any(x["domain"] == k for x in self.findings)]),
-                    ("checklists", "Azure review checklists",
-                     [(f"cl-{c['key']}", c.get("title") or c["key"]) for c in (self.cl or {}).get("checklists", [])]
-                     + ([("items", "All checklist items")] if (self.cl or {}).get("checklists") else [])),
-                    ("environment", "Environment", []), ("method", "Method and sources", [])]
+                     ("checklists", "Azure review checklists",
+                      [(f"cl-{c['key']}", c.get("title") or c["key"]) for c in (self.cl or {}).get("checklists", [])]
+                      + ([("items", "All checklist items")] if (self.cl or {}).get("checklists") else [])),
+                     ("environment", "Environment", []), ("method", "Method and sources", [])]
 
         def entry(level: int, anchor: str, title: str, num: str = "", section: str = "") -> str:
             page = self.toc_pages.get(section + TOC_SEP + title if section else title)
@@ -1060,9 +1299,14 @@ class Report:
         fails = sum(1 for x in self.findings if x["status"] in ("fail", "warn"))
         cl_fail = sum((c.get("statusCounts") or {}).get("non_compliant", 0) + (c.get("statusCounts") or {}).get("partial", 0)
                       for c in (self.f.get("summary") or {}).get("checklists", []))
-        nav = [("summary", "Executive summary", ""), ("scores", "Scores by design area", ""), ("risks", "Top risks", ""),
-               ("roadmap", "Roadmap", ""), ("findings", "Findings", str(fails)), ("checklists", "Review checklists", str(cl_fail)),
-               ("environment", "Environment", ""), ("method", "Method and sources", "")]
+        nav = [("summary", "Executive summary", ""), ("scope", "Assessment scope", ""),
+               ("scores", "Scores by design area", ""), ("risks", "Top risks", ""), ("roadmap", "Roadmap", "")]
+        nav += [(f"layer-{k}", res.get("title") or k, str((res.get("counts") or {}).get("gap", 0) or ""))
+                for k, res in self.layers.items()]
+        if self.plan and self.plan.get("workPackages"):
+            nav.append(("plan", "Project plan", str(len(self.plan["workPackages"]))))
+        nav += [("findings", "Findings", str(fails)), ("checklists", "Review checklists", str(cl_fail)),
+                ("environment", "Environment", ""), ("method", "Method and sources", "")]
         nav_html = "".join(f'<a href="#{k}">{esc(t)}<span class="count">{esc(c)}</span></a>' for k, t, c in nav)
         title = f"Azure Governance Assessment – {self.tenant_name} – {self.date()}"
         return f"""<!doctype html>
@@ -1089,9 +1333,12 @@ class Report:
   <nav class="toc" aria-label="Sections"><div class="label">Contents</div>{nav_html}</nav>
   <main>
     {self.summary()}
+    {self.scope_section()}
     {self.scorecard()}
     {self.risks()}
     {self.roadmap()}
+    {''.join(self.layer_section(res) for res in self.layers.values())}
+    {self.plan_section()}
     {self.findings_section()}
     {self.checklists_section()}
     {self.environment()}
@@ -1134,6 +1381,34 @@ EXTRA_CSS = """
 td .delta { margin-left: 8px; }
 ul.quick { margin: 0; padding-left: 18px; }
 ul.quick li { margin: 6px 0; }
+.scope-kv { grid-template-columns: minmax(200px, 38%) minmax(0, 1fr); }
+.tbl-wrap:has(> table.wp-table) { max-height: none; }
+.layer-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; }
+.layer-head .hero-num { font: 650 44px/1 var(--display); margin-top: 6px; }
+.layer-head .hero-num small { font-size: 15px; color: var(--muted); margin-left: 4px; }
+.layer-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+.lg-card.selected { border-color: var(--series-1); box-shadow: 0 0 0 1px var(--series-1) inset; }
+.lg-head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.lg-head h3 { margin: 0; font-size: 15px; }
+.extras { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-top: 16px; }
+.extras .extra-card.wide { grid-column: 1 / -1; }
+.ctl-table tr.ctl-row { cursor: pointer; }
+.ctl-table tr.detail-row td { background: var(--panel-2); padding: 12px 14px 16px; }
+.ctl-table td { vertical-align: top; }
+table.gantt td.gantt-cell, table.gantt th.gantt-cell { width: 46%; min-width: 220px; }
+.gantt-track { position: relative; height: 14px; background: var(--track); border-radius: 4px; }
+.gantt-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: var(--series-1); }
+.gantt-bar.ph-now { background: var(--critical); }
+.gantt-bar.ph-next { background: var(--serious); }
+.gantt-bar.ph-later { background: var(--series-1); }
+.gantt-ticks { position: relative; height: 14px; font: 500 10px/14px var(--mono); color: var(--muted); }
+.gantt-ticks span { position: absolute; transform: translateX(-2px); }
+@media (max-width: 760px) { .layer-head { grid-template-columns: 1fr; } }
+@media print {
+  .ctl-table tr.detail-row { display: none !important; }
+  .gantt-bar.ph-now, .gantt-bar.ph-next, .gantt-bar.ph-later { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .pc-stats .n.s { font-size: 15px; line-height: 1.5; white-space: nowrap; }
+}
 """
 
 
@@ -1145,6 +1420,71 @@ def _rating_cls(score: Optional[float]) -> str:
     if score >= 50:
         return "warn"
     return "fail"
+
+
+LAYER_INTRO = {
+    "sovereignty": "What the tenant must change to run as a Sovereign Public Cloud, a Sovereign Public Cloud with "
+                   "confidential computing, or a Sovereign Private Cloud on Azure Local - evaluated against this tenant's "
+                   "evidence. The result supports evidence for sovereignty requirements; it is not a compliance attestation.",
+    "ai_security": "AI workloads and their guardrails, evaluated with the Azure review checklists' AI content (AI Landing "
+                   "Zone, Azure OpenAI and Azure Machine Learning service guides) and Resource Graph evidence, mapped to "
+                   "AI risk frameworks.",
+    "migration": "Readiness to migrate workloads with Azure Migrate and Dr Migrate: tooling and data in place, and the "
+                 "landing-zone prerequisites from the governance findings.",
+}
+EXTRA_TITLES = {"boundary": "Boundary used", "regions": "Resources by region", "outOfBoundary": "Outside the boundary",
+                "portability": "Workload portability to Azure Local", "estate": "AI estate",
+                "riskRegister": "AI risk register"}
+
+
+ACRONYMS = {"ai": "AI", "ml": "ML", "api": "API", "vm": "VM", "vms": "VMs", "cmk": "CMK", "id": "ID", "ids": "IDs",
+            "rg": "RG", "eu": "EU", "dr": "DR", "owasp": "OWASP", "llm": "LLM"}
+
+
+def humanize(key: str) -> str:
+    """'foundryHubsAndMlWorkspaces' -> 'Foundry hubs and ML workspaces'."""
+    words = re.sub(r"(?<!^)(?=[A-Z])", " ", key).lower().split()
+    words = [ACRONYMS.get(w, w) for w in words]
+    if words and words[0] == words[0].lower():
+        words[0] = words[0][:1].upper() + words[0][1:]
+    return " ".join(words)
+
+
+def _cell(value: Any) -> Any:
+    if isinstance(value, (int, float)) or value is None:
+        return value if value is not None else ""
+    if isinstance(value, list):
+        return ", ".join(str(_cell(v)) for v in value[:12]) + (" …" if len(value) > 12 else "")
+    if isinstance(value, dict):
+        return "; ".join(f"{k}: {_cell(v)}" for k, v in list(value.items())[:8])
+    return str(value)
+
+
+def _extra_html(value: Any, max_rows: int = 40) -> str:
+    if isinstance(value, list) and value and all(isinstance(v, dict) for v in value):
+        cols: List[str] = []
+        for row in value[:max_rows]:
+            cols.extend(k for k in row if k not in cols)
+        cols = cols[:8]
+        rows = [[_cell(r.get(c)) for c in cols] for r in value[:max_rows]]
+        numeric = [i for i, c in enumerate(cols) if all(isinstance(r[i], (int, float)) for r in rows if r[i] != "")]
+        html = data_table([humanize(c) for c in cols], rows, numeric)
+        if len(value) > max_rows:
+            html += f'<div class="trunc-note">{max_rows} of {len(value):,} rows shown (analysis/layers.json has all).</div>'
+        return html
+    if isinstance(value, list) and value:
+        return f'<p class="small">{esc(_cell(value))}</p>'
+    if isinstance(value, dict) and value:
+        simple = {k: v for k, v in value.items() if not (isinstance(v, list) and v and isinstance(v[0], dict))}
+        nested = {k: v for k, v in value.items() if k not in simple}
+        out = ""
+        if simple:
+            out += '<dl class="kv">' + "".join(f"<dt>{esc(humanize(k))}</dt>"
+                                               f"<dd>{esc(_cell(v))}</dd>" for k, v in simple.items()) + "</dl>"
+        for k, v in nested.items():
+            out += f'<div class="f-label" style="margin-top:10px">{esc(k)}</div>{_extra_html(v, max_rows)}'
+        return out
+    return ""
 
 
 def render_run(run_dir: Path, output: Optional[Path] = None, toc_pages: Optional[Dict[str, int]] = None) -> Path:

@@ -1,6 +1,6 @@
 """Builds a synthetic assessment run folder (no Azure access) to exercise analysis + report rendering.
 
-Usage:  python3 tests/fake_run.py <output-dir>     -> prints the run folder path
+Usage:  python3 tests/fake_run.py <output-dir> [--with-azgovviz] [--with-layers]   -> prints the run folder path
 """
 
 import hashlib
@@ -184,7 +184,85 @@ def write_azgovviz(run_dir: Path) -> None:
     util.write_json(out / "azgovviz-prepare.json", {"azGovVizVersion": "6.7.2", "account": "admin@contoso.com"})
 
 
-def main(out_root: str, with_azgovviz: bool = False, with_checklists: bool = True) -> Path:
+def layer_inventory() -> dict:
+    """Synthetic rows for the sovereignty (sov_), AI security (ai_) and migration (mig_) probes."""
+    s0, s1 = SUBS[0][0], SUBS[1][0]
+    acc = f"/subscriptions/{s0}/resourceGroups/rg-ai/providers/Microsoft.CognitiveServices/accounts/"
+    return {
+        "sov_locations": [{"location": "westeurope", "type": "microsoft.storage/storageaccounts", "n": 9},
+                          {"location": "westeurope", "type": "microsoft.compute/virtualmachines", "n": 4},
+                          {"location": "northeurope", "type": "microsoft.web/sites", "n": 5},
+                          {"location": "eastus", "type": "microsoft.compute/virtualmachines", "n": 2},
+                          {"location": "eastus", "type": "microsoft.cognitiveservices/accounts", "n": 1},
+                          {"location": "global", "type": "microsoft.network/frontdoors", "n": 1}],
+        "sov_rgLocations": [{"location": "westeurope", "n": 10}, {"location": "eastus", "n": 2}],
+        "sov_policyAssignments": [
+            {"id": f"/subscriptions/{s0}/providers/Microsoft.Authorization/policyAssignments/loc", "name": "loc",
+             "displayName": "Allowed locations",
+             "defId": "/providers/microsoft.authorization/policydefinitions/e56962a6-4747-49cd-b67b-bf8b01975c4c",
+             "mode": "DoNotEnforce", "scope": f"/subscriptions/{s0}", "allowed": ["westeurope", "northeurope"]}],
+        "sov_keyCustody": [{"type": "microsoft.storage/storageaccounts", "total": 9, "cmk": 2},
+                           {"type": "microsoft.compute/disks", "total": 8, "cmk": 0},
+                           {"type": "microsoft.cognitiveservices/accounts", "total": 3, "cmk": 0}],
+        "sov_vms": [{"id": f"/subscriptions/{s0}/vm{i}", "name": f"vm{i}", "location": "westeurope",
+                     "size": "Standard_DC4as_v5" if i == 0 else "Standard_D4s_v5",
+                     "secType": "ConfidentialVM" if i == 0 else ("TrustedLaunch" if i < 4 else ""),
+                     "encHost": i == 1, "osDiskSec": "DiskWithVMGuestState" if i == 0 else ""} for i in range(6)],
+        "sov_special": [{"type": "microsoft.hybridcompute/machines", "n": 3, "confidential": 0}],
+        "sov_keyVaultSku": [{"n": 3, "premium": 1}],
+        "sov_aksPools": [{"id": f"/subscriptions/{s1}/aks1", "size": "Standard_D4s_v5", "runtime": "OCIContainer"}],
+        "sov_lockbox": {"isOptedIn": False},
+        "ai_accounts": [
+            {"id": acc + "oai-prod", "name": "oai-prod", "kind": "OpenAI", "location": "swedencentral", "sku": "S0",
+             "publicNetworkAccess": "Disabled", "defaultAction": "Deny", "privateEndpoints": 1, "disableLocalAuth": True,
+             "keySource": "Microsoft.CognitiveServices", "identity": "SystemAssigned", "restrictOutbound": False,
+             "subscriptionId": s0},
+            {"id": acc + "ais-dev", "name": "ais-dev", "kind": "AIServices", "location": "eastus", "sku": "S0",
+             "publicNetworkAccess": "Enabled", "defaultAction": "", "privateEndpoints": 0, "disableLocalAuth": False,
+             "keySource": "Microsoft.CognitiveServices", "identity": "", "restrictOutbound": False,
+             "subscriptionId": s1},
+            {"id": acc + "speech", "name": "speech", "kind": "SpeechServices", "location": "westeurope", "sku": "S0",
+             "publicNetworkAccess": "Enabled", "defaultAction": "", "privateEndpoints": 0, "disableLocalAuth": True,
+             "keySource": "Microsoft.CognitiveServices", "identity": "", "restrictOutbound": False,
+             "subscriptionId": s1}],
+        "ai_workspaces": [{"id": f"/subscriptions/{s1}/hub1", "name": "hub1", "kind": "Hub",
+                           "publicNetworkAccess": "Enabled", "isolation": "Disabled", "hbi": False, "cmk": False,
+                           "subscriptionId": s1}],
+        "ai_search": [{"id": f"/subscriptions/{s0}/srch1", "name": "srch1", "publicNetworkAccess": "Enabled",
+                       "disableLocalAuth": False, "privateEndpoints": 0, "cmk": "Unspecified", "subscriptionId": s0}],
+        "ai_related": [{"type": "microsoft.apimanagement/service", "n": 1}],
+        "ai_policyStates": [{"type": "microsoft.cognitiveservices/accounts", "policies": 6, "nonCompliant": 4,
+                             "evaluations": 18}],
+        "mig_projects": [{"id": f"/subscriptions/{s0}/rg-mig/mig1", "name": "mig1",
+                          "type": "microsoft.migrate/migrateprojects", "location": "westeurope",
+                          "publicNetworkAccess": "Enabled", "subscriptionId": s0}],
+        "mig_replication": [],
+        "mig_estate": [{"type": "microsoft.offazure/vmwaresites", "n": 1},
+                       {"type": "microsoft.compute/virtualmachines", "n": 6},
+                       {"type": "microsoft.network/virtualnetworkgateways", "n": 1}],
+    }
+
+
+def write_model_deployments(run_dir: Path) -> None:
+    """AzGovViz 6.7.4 ModelDeploymentInsights CSV (synthetic)."""
+    import csv
+    out = run_dir / "azgovviz"
+    cols = ["SubscriptionId", "AccountName", "AccountKind", "Location", "DeploymentName", "DeploymentSku", "ModelName",
+            "ModelVersion", "VersionUpgradeOption", "Requests", "Requests429"]
+    rows = [[SUBS[0][0], "oai-prod", "OpenAI", "swedencentral", "chat", "DataZoneStandard", "gpt-4.1", "2025-04-14",
+             "OnceNewDefaultVersionAvailable", 1200, 0],
+            [SUBS[0][0], "oai-prod", "OpenAI", "swedencentral", "embed", "Standard", "text-embedding-3-small", "1",
+             "NoAutoUpgrade", 800, 0],
+            [SUBS[1][0], "ais-dev", "AIServices", "eastus", "chat-dev", "GlobalStandard", "gpt-4.1-mini", "2025-04-14",
+             "OnceNewDefaultVersionAvailable", 300, 12]]
+    with open(out / f"AzGovViz_6.7.4_20261008_101010_{TENANT}_ModelDeploymentInsights.csv", "w", newline="",
+              encoding="utf-8") as fh:
+        wr = csv.writer(fh, delimiter=";", quoting=csv.QUOTE_ALL)
+        wr.writerow(cols)
+        wr.writerows(rows)
+
+
+def main(out_root: str, with_azgovviz: bool = False, with_checklists: bool = True, with_layers: bool = False) -> Path:
     run_dir = Path(out_root) / ("contoso_fake_full" if with_azgovviz else "contoso_fake")
     run_dir.mkdir(parents=True, exist_ok=True)
     if with_azgovviz:
@@ -245,13 +323,26 @@ def main(out_root: str, with_azgovviz: bool = False, with_checklists: bool = Tru
                             for i, (s, _) in enumerate(SUBS)],
     }
     inv["typeCountMap"] = inventory.type_count_map(inv)
+    keys = ["alz", "waf", "aprl"]
+    if with_layers:
+        from azgov_assess import intake
+        inv.update(layer_inventory())
+        if with_azgovviz:
+            write_model_deployments(run_dir)
+        answers = intake.normalize({"organization": {"name": "Contoso (synthetic)", "countries": ["DE", "NL"]},
+                                    "regulations": ["gdpr", "nis2", "eu_ai_act"],
+                                    "sovereignty": {"targets": ["cloud", "cloud_confidential", "local"]},
+                                    "migration": {"sources": ["vmware"], "serverCount": 120},
+                                    "output": {"formats": ["docx", "html"]}, "source": "questionnaire"})
+        util.write_json(run_dir / "intake.json", answers)
+        keys = answers["checklists"]
     util.write_json(run_dir / "inventory.json", inv)
     if not with_checklists:
         return run_dir
     src = cl.ChecklistSource()
     src.resolve_commit()
     ev = cl.ChecklistEvaluator(FakeClient(), src, inv["typeCountMap"], workers=1)
-    results = ev.evaluate(["alz", "waf", "aprl"], progress=False)
+    results = ev.evaluate(keys, progress=False)
     for c in results["checklists"]:  # same order as the CLI: workbook export first, then the stripped results
         util.write_json(run_dir / "checklists" / f"graph_results_{c['key']}.json", cl.official_graph_results(results, c["key"]))
     util.write_json(run_dir / "checklists" / "results.json", cl.strip_private(results))
@@ -260,4 +351,5 @@ def main(out_root: str, with_azgovviz: bool = False, with_checklists: bool = Tru
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    print(main(args[0] if args else "/tmp/azgov-fake", with_azgovviz="--with-azgovviz" in sys.argv))
+    print(main(args[0] if args else "/tmp/azgov-fake", with_azgovviz="--with-azgovviz" in sys.argv,
+               with_layers="--with-layers" in sys.argv))

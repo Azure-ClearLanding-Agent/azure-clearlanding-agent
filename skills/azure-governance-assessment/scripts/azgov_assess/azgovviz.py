@@ -216,7 +216,7 @@ KNOWN_SUFFIXES = [
     "MDfCCoverage", "MDfCEmailNotifications", "SubscriptionDetails", "ALZPolicyVersionChecker",
     "StorageAccountAccessAnalysis", "VirtualNetworks", "VirtualNetworkSubnets", "VirtualNetworkPeerings",
     "PrivateEndpoints", "AdvisorScores", "DailySummary", "Consumption", "UserAssignedIdentities4Resources",
-    "PSRule",
+    "PSRule", "PolicyLinter", "ModelDeploymentInsights",
 ]
 
 

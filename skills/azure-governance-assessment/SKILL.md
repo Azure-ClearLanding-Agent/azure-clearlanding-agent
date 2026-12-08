@@ -1,20 +1,28 @@
 ---
 name: azure-governance-assessment
-description: Run a complete Azure governance assessment of a Microsoft Entra tenant - executes AzGovViz (Azure Governance Visualizer), evaluates the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL) with Azure Resource Graph, scores nine design areas, writes an AI analysis and produces a PDF assessment report (plus an interactive HTML version). Use when the user asks to assess, audit or review Azure governance, landing zones, Azure Policy, RBAC/privileged access, Defender for Cloud coverage, or to "run AzGovViz" on a tenant.
+description: Run a complete Azure governance assessment of a Microsoft Entra tenant - starts with a short questionnaire (regulations, sovereignty target, output formats, checklists), executes AzGovViz (Azure Governance Visualizer), evaluates the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AI Landing Zone, Azure Migrate, Dr Migrate) with Azure Resource Graph, adds sovereignty (Sovereign Public Cloud, confidential computing, Azure Local), AI security and migration readiness layers, writes an AI analysis and delivers Word documents (assessment report, remediation project plan with partner time and cost estimate, questionnaire) plus PDF and HTML. Use when the user asks to assess, audit or review Azure governance, landing zones, sovereignty, AI security, migration readiness, Azure Policy, RBAC/privileged access, Defender for Cloud coverage, or to "run AzGovViz" on a tenant.
 ---
 
-# Azure governance assessment (AzGovViz + Azure review checklists)
+# Azure governance assessment (AzGovViz + Azure review checklists + layers)
 
-This skill turns a tenant into an evidence-based governance assessment:
+This skill turns a tenant into an evidence-based assessment and a remediation plan:
 
-1. **AzGovViz** collects the management-group hierarchy, Azure Policy, RBAC, PIM, Defender for Cloud,
+1. **Questionnaire** - regulations, data classification, sovereignty target, layers, checklists, output formats
+   and the partner day rates are agreed with the user first (`intake.json`).
+2. **AzGovViz** collects the management-group hierarchy, Azure Policy, RBAC, PIM, Defender for Cloud,
    network, resource and cost data (read-only).
-2. **Azure Resource Graph** adds inventory, Defender/Advisor/policy-state and configuration evidence.
-3. **Azure/review-checklists** items (ALZ, WAF, APRL by default) are evaluated with their own Resource Graph queries.
-4. A deterministic engine produces ~60 scored findings across nine design areas and a maturity level.
-5. **You (Copilot)** read the brief and write the AI analysis (executive summary, key risks, roadmap).
-6. The engine renders the deliverable: a **PDF report** (cover page, numbered sections, page numbers - printed
-   with headless Edge/Chrome) plus the same report as one self-contained, interactive HTML file.
+3. **Azure Resource Graph** adds inventory and configuration evidence, including the evidence of the layers.
+4. **Azure/review-checklists** items (ALZ, WAF, APRL by default; AI Landing Zone and the Azure OpenAI / Azure ML
+   service guides for the AI layer; the plugin's Azure Migrate and Dr Migrate checklists for the migration layer)
+   are evaluated with their Resource Graph queries.
+5. A deterministic engine produces ~60 scored findings across nine design areas, the **layers** -
+   *Sovereignty readiness* (what to do for a Sovereign Public Cloud, with confidential computing, or a Sovereign
+   Private Cloud on Azure Local), *AI security risks* (risk register mapped to OWASP LLM Top 10 / MITRE ATLAS) and
+   *Migration readiness* - and a **remediation project plan** with a partner time and cost estimate.
+6. **You (Copilot)** read the brief and write the AI analysis (executive summary, risks, roadmap, layer
+   commentary, plan summary).
+7. The engine writes the deliverables in the chosen formats: **Word** (assessment report, remediation project
+   plan, questionnaire), **PDF** (printed with headless Edge/Chrome) and the interactive **HTML** report.
 
 Everything is driven by one launcher in this skill's folder: `scripts/azgov-assess` (on Windows:
 `pwsh scripts/azgov-assess.ps1`). Paths below are relative to this skill's directory - resolve them to
@@ -29,11 +37,43 @@ absolute paths before running commands, and run the commands from the user's wor
 - Outputs contain sensitive tenant data (identities, resource IDs). Keep them local; do not upload them
   anywhere. Offer `--scrub-pii` when the user is sensitive about user names in role assignments.
 - Do not invent facts. Every statement in the AI analysis must trace back to `analysis/findings.json`,
-  `analysis/checklists.assessed.json`, `inventory.json` or the AzGovViz CSVs.
+  `analysis/layers.json`, `analysis/remediation-plan.json`, `analysis/checklists.assessed.json`, `inventory.json`
+  or the AzGovViz CSVs.
+- Sovereignty and regulations: say "supports evidence for", never "compliant with". The plan's cost figures are
+  indicative estimates, not quotes.
 
 ## Workflow
 
-### Step 1 - Pick the tenant and scope
+### Step 1 - Questionnaire (always first)
+
+Show the questions, then ask the user - section by section, with the defaults pre-selected, so a user who is
+happy with the defaults can answer in one reply:
+
+```bash
+scripts/azgov-assess questionnaire                 # markdown: sections, option keys, defaults
+```
+
+Use your ask-the-user tool with choices where you have one. Cover at least: **regulations** (and data
+classification), **layers** (sovereignty / AI security / migration) with their follow-up questions
+(sovereign target(s) and boundary; AI frameworks; migration tools and sources), **checklists**, **output
+formats and documents** (Word / PDF / HTML; report, plan, questionnaire) and, when the plan is wanted, the
+**currency, partner day rates and contingency**. Skip follow-ups of layers the user switched off.
+
+Record the answers (lists comma separated; repeat `--set`), then show the printed summary and get a yes:
+
+```bash
+scripts/azgov-assess intake --out intake.json \
+  --set regulations=gdpr,nis2,dora --set dataClassification=confidential \
+  --set layers=sovereignty,ai_security,migration --set sovereignty.targets=cloud,local \
+  --set sovereignty.boundary=eu_data_boundary --set organization.countries=DE \
+  --set checklists=alz,waf,aprl --set output.formats=docx,pdf --set output.documents=report,plan,questionnaire \
+  --set plan.currency=EUR --set plan.dayRates=architect=1400,engineer=1100 --set plan.contingencyPct=15
+```
+
+If the user prefers to fill it in offline (e.g. to send it to the customer), write the Word form and stop:
+`scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx`.
+
+### Step 2 - Pick the tenant and scope
 
 If the user did not give a tenant ID, list what is available and ask which one to assess:
 
@@ -44,11 +84,10 @@ scripts/azgov-assess tenants
 Confirm the scope before a long run (defaults in bold):
 - **Whole tenant (tenant root management group)**, a specific management group (`--management-group`),
   or specific subscriptions (`--subscriptions id1,id2`).
-- Checklists: **`alz,waf,aprl`**; see `scripts/azgov-assess list-checklists` (e.g. add `aks`, `avd`, `ai_lz`).
-- Optional: `--consumption` (cost data, slower), `--scrub-pii`, `--quick` (no PIM, fewer details),
+- Optional: `--consumption` (cost data, slower), `--scrub-pii`, `--quick` (fewer details),
   `--alz-policy-checker` (only for ALZ-shaped hierarchies).
 
-### Step 2 - Preflight and sign-in
+### Step 3 - Preflight and sign-in
 
 ```bash
 scripts/azgov-assess doctor --tenant <TENANT_ID>
@@ -68,65 +107,81 @@ scripts/azgov-assess doctor --tenant <TENANT_ID>
 - If PowerShell 7 is missing and cannot be installed, use `--skip-azgovviz` (Resource Graph + checklists only)
   and say clearly that platform findings will be limited.
 
-### Step 3 - Run the assessment
+### Step 4 - Run the assessment
 
 ```bash
-scripts/azgov-assess run --tenant <TENANT_ID> [--subscriptions ...] [--checklists alz,waf,aprl] [--consumption]
+scripts/azgov-assess run --tenant <TENANT_ID> --intake intake.json [--subscriptions ...] [--consumption]
 ```
 
 - Duration: a few minutes for small tenants, 30+ minutes for large ones (AzGovViz dominates). Run it as a
   long-running command (async/detached shell, generous timeout) and poll its output; relay progress lines.
   The full AzGovViz console log is in `<run>/azgovviz/azgovviz-console.log`.
-- Exit code 10 = sign-in required (go back to Step 2). Exit code 2 = no data could be collected.
-- The command prints a JSON summary with `runDir`, `report` (HTML), `pdf`, `brief`, `overallScore`. This first
-  PDF has no AI narrative yet - the final PDF comes from the `report` command in Step 4.
+- Exit code 10 = sign-in required (go back to Step 3). Exit code 2 = no data could be collected.
+- The command prints a JSON summary with `runDir`, `files` (Word/PDF/HTML paths), `brief`, `overallScore`, the
+  layer scores and the plan totals. These first documents have no AI narrative yet - the final ones come from the
+  `report` command in Step 5. `--intake` can be combined with `--checklists`, `--layers` and `--formats`, which win.
 
-### Step 4 - Write the AI analysis (this is your job)
+### Step 5 - Write the AI analysis (this is your job)
 
-1. Read `<run>/analysis/brief.md` completely. Open `<run>/analysis/findings.json` for evidence rows and
-   `<run>/analysis/checklists.assessed.json` for checklist details when you need more depth. For drill-downs
-   use the AzGovViz CSVs in `<run>/azgovviz/` (semicolon-delimited; see `references/azgovviz-outputs.md`).
+1. Read `<run>/analysis/brief.md` completely: findings, the questionnaire answers, every layer (score, gaps,
+   ordered actions) and the plan totals. Open `<run>/analysis/findings.json`, `<run>/analysis/layers.json` and
+   `<run>/analysis/remediation-plan.json` for evidence, and `<run>/analysis/checklists.assessed.json` for
+   checklist details. For drill-downs use the AzGovViz CSVs in `<run>/azgovviz/` (semicolon-delimited; see
+   `references/azgovviz-outputs.md`).
 2. Run `scripts/azgov-assess insights-template --run-dir <run>` - it writes
    `analysis/ai-insights.template.json` and prints the schema.
 3. Write `<run>/analysis/ai-insights.json` following `references/analysis-playbook.md`:
    - `executiveSummary`: 2-4 short markdown paragraphs for a CIO/CISO audience: posture and score, the
-     2-3 risks that matter most and why, what to do first. Quantify (counts, percentages).
+     2-3 risks that matter most and why, what to do first. Quantify (counts, percentages). Address the
+     regulations from the questionnaire where the evidence supports it ("supports evidence for ...").
    - `overallAssessment`: one-sentence verdict.
    - `strengths`: 3-6 evidence-backed positives.
    - `keyRisks`: 4-8 items, ordered by business risk (not by count), each with `relatedFindings` IDs that
-     exist in findings.json, plus concrete evidence and an actionable recommendation.
+     exist in findings.json or layers.json (layer controls such as `AIS-03`), plus concrete evidence and an
+     actionable recommendation.
    - `roadmap`: three phases (Now 0-30 days / Next 30-90 days / Later 90-180 days) with sequenced,
-     dependency-aware items (e.g. management-group hierarchy before policy assignment at MG scope).
+     dependency-aware items. The remediation plan follows the phase you give each finding.
    - `domainCommentary`: one to three sentences per assessed design area, interpreting the score.
-4. Validate, then render the final report:
+   - `layerCommentary`: per layer of the run (`sovereignty`, `ai_security`, `migration`): 2-4 sentences - what
+     the result means for this organisation's selected target / AI use / migration and what to do first
+     (cite control IDs such as `SOV-CL-01`, `AIS-03`, `MIG-...`).
+   - `planSummary`: 2-4 sentences on the remediation plan - sequencing, biggest cost drivers, decisions the
+     customer must take first.
+4. Validate, then render the final documents:
 
 ```bash
 scripts/azgov-assess validate-insights --run-dir <run>
 scripts/azgov-assess report --run-dir <run>
 ```
 
-Fix every validation error before rendering (unknown finding IDs, TODO text, wrong severities).
+Fix every validation error before rendering (unknown finding IDs, unknown layer keys, TODO text, wrong severities).
 
-### Step 5 - Present the result
+### Step 6 - Present the result
 
-Reply with: overall score and maturity level, the three to five most important risks (one line each, with
-finding IDs), quick wins, and the absolute path of the **PDF report** (the `report` command prints the HTML path
-and then the PDF path; the PDF is the deliverable, the HTML is the interactive version with filters). Offer to open
-it (`open <file>` on macOS, `start <file>` on Windows, `xdg-open <file>` on Linux) and to drill into any area.
-If no PDF was produced (no Edge/Chrome/Chromium on the machine), say so and point to the HTML report, which
-prints to PDF from any browser.
+Reply with: overall score and maturity level; each layer's score and its first two actions (for sovereignty:
+per selected target); the three to five most important risks (one line each, with finding IDs); the plan
+totals (work packages, partner days, estimate incl. contingency, weeks); and the absolute paths of the
+documents (`report` prints one path per line: Word report, Word plan, Word questionnaire, PDF, HTML).
+Offer to open them (`open <file>` on macOS, `start <file>` on Windows, `xdg-open <file>` on Linux) and to
+drill into any area. If no PDF was produced (no Edge/Chrome/Chromium on the machine), say so; the Word and
+HTML documents are complete.
 
 ## Re-running pieces
 
 | Need | Command |
 |---|---|
-| Only Resource Graph inventory + checklists (no PowerShell) | `scripts/azgov-assess run --tenant <id> --skip-azgovviz` |
+| Only Resource Graph inventory + checklists (no PowerShell) | `scripts/azgov-assess run --tenant <id> --intake intake.json --skip-azgovviz` |
+| Change formats, documents, day rates or contingency of an existing run | `scripts/azgov-assess intake --intake <run>/intake.json --out new.json --set ...` then `scripts/azgov-assess report --run-dir <run> --intake new.json` |
 | Re-evaluate checklists into an existing run | `scripts/azgov-assess checklists --run-dir <run> --tenant <id> -c alz,waf,aprl,aks` |
 | Re-analyse after changing data | `scripts/azgov-assess analyze --run-dir <run>` |
-| Re-render report (e.g. after editing ai-insights.json) | `scripts/azgov-assess report --run-dir <run>` |
-| HTML only, skip the PDF | `scripts/azgov-assess report --run-dir <run> --no-pdf` |
+| Re-render documents (e.g. after editing ai-insights.json) | `scripts/azgov-assess report --run-dir <run>` |
+| Only some formats this time | `scripts/azgov-assess report --run-dir <run> --formats docx` (or `--no-pdf`) |
 | Compare with an earlier assessment of the same tenant | `scripts/azgov-assess report --run-dir <run> --baseline <older run>` (or `run ... --baseline <older run>`) |
 | Use an offline AzGovViz / checklist clone | `--azgovviz-path <dir>` / `--checklists-path <dir>` |
+| Blank questionnaire for a customer | `scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx` |
+
+Switching on a layer that was not part of the run (`report --intake`) shows its requirements as "no evidence":
+its Resource Graph evidence is collected by `run`, so start a new run for it.
 
 ## Troubleshooting
 
@@ -135,23 +190,30 @@ prints to PDF from any browser.
 | `No usable Az PowerShell sign-in` / exit 10 | User runs `scripts/azgov-assess login --tenant <id>` (MFA in browser). |
 | `AADSTS700082` / refresh token expired (az CLI) | Harmless if Az PowerShell works (`--auth azpwsh`); else `az login --tenant <id>`. |
 | `AuthorizationFailed` at management group | Need Reader on the MG; use `--subscriptions` or ask an admin. |
-| PIM errors in AzGovViz log | Re-run with `--no-pim` (needs Entra ID P2 / Graph permission). |
+| PIM eligibility missing | AzGovViz 6.7.4+ reads it with Reader; the tenant needs Entra ID P2 / ID Governance (otherwise AzGovViz skips it). `--no-pim` skips it explicitly. |
 | AzGovViz log ends with `Dumping N Errors (handled by …)` | Usually harmless: a missing previous `ResourcesAll.csv` (resource-fluctuation comparison) or a module folder under `/usr/local/share/powershell`. The run's data is complete if the stage is `ok`. |
 | A checklist item looks like a false positive | Read its query in `analysis/checklists.assessed.json`. Known upstream defects are already corrected (`correction` on the item, listed in the report's method section); mention any new one in `notes`, don't count it as a risk. |
-| Checklist download fails (proxy) | Clone github.com/Azure/review-checklists and pass `--checklists-path`. |
+| A layer requirement says "No evidence" | Its Resource Graph probe failed (see `inventory.json` `errors`) or the source did not run (AzGovViz); say so instead of guessing. |
+| Checklist download fails (proxy) | Clone github.com/Azure/review-checklists and pass `--checklists-path` (the migration checklists ship with the plugin). |
 | Very large tenant (>500 subscriptions) | Add `--quick` and `--azgovviz-args '{"LargeTenant": true}'`. |
+| Word shows "update the fields in this document?" | Answer Yes: it fills in the contents page and page numbers. |
 
 ## Files in a run folder
 
 ```
 azgov-assessments/<tenant>_<timestamp>/
   run.json                       stage status, timings, options
+  intake.json                    the questionnaire answers used for this run
   azgovviz/                      AzGovViz HTML/CSV/JSON/MD output + console log
-  inventory.json                 Resource Graph + ARM evidence
+  inventory.json                 Resource Graph + ARM evidence (base + layer probes)
   checklists/results.json        raw checklist evaluation (+ graph_results_<key>.json for the Excel importer)
   analysis/findings.json         scored findings, facts, domain scores
+  analysis/layers.json           sovereignty / AI security / migration layers: requirements, status, actions
+  analysis/remediation-plan.json work packages, schedule, partner time and cost estimate
   analysis/checklists.assessed.json  checklist items with design area and tenant-evidence assists
   analysis/brief.md              compact brief for the AI step
-  analysis/ai-insights.json      written by you in Step 4
-  report/Azure-Governance-Assessment_<tenant>_<date>.pdf   the deliverable (plus the .html version)
+  analysis/ai-insights.json      written by you in Step 5
+  report/Azure-Governance-Assessment_<tenant>_<date>.docx|.pdf|.html   the assessment report
+  report/Remediation-Project-Plan_<tenant>_<date>.docx                 plan + Appendix A partner time and cost
+  report/Assessment-Questionnaire_<tenant>_<date>.docx                 the answers
 ```

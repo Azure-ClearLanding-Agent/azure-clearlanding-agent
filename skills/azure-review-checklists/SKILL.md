@@ -1,6 +1,6 @@
 ---
 name: azure-review-checklists
-description: Evaluate the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AKS, AVD, AI landing zone and more) against a tenant or subscriptions using their Azure Resource Graph queries, without running AzGovViz or PowerShell, and produce the PDF and HTML report. Use when the user wants checklist/landing-zone/WAF compliance results quickly, or cannot run PowerShell.
+description: Evaluate the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AKS, AVD, AI Landing Zone, Azure OpenAI and Azure ML service guides and more) plus the plugin's Azure Migrate and Dr Migrate checklists against a tenant or subscriptions using their Azure Resource Graph queries, without running AzGovViz or PowerShell, and produce the Word, PDF and HTML report. Use when the user wants checklist/landing-zone/WAF compliance results quickly, or cannot run PowerShell.
 ---
 
 # Azure review checklists (Resource Graph only)
@@ -12,7 +12,8 @@ Resource-Graph-only mode. The launcher is `../azure-governance-assessment/script
 ## What it does
 
 - Downloads the selected checklists from https://github.com/Azure/review-checklists (cached for 24 h) and
-  runs every item's Resource Graph query against the scope.
+  runs every item's Resource Graph query against the scope. The Azure Migrate (`azure_migrate`) and Dr Migrate
+  (`dr_migrate`) checklists ship with the plugin in the same format (`../azure-governance-assessment/checklists/`).
 - Interprets the three query conventions used in the repository:
   - `compliant` column -> per-resource compliant / non-compliant,
   - APRL convention (rows are the non-compliant resources) -> combined with the resource inventory so
@@ -27,20 +28,24 @@ Resource-Graph-only mode. The launcher is `../azure-governance-assessment/script
 1. Tenant: if missing, run `<launcher> tenants` and ask. Sign-in only needs an ARM token: Azure CLI
    (`az login --tenant <id>`) **or** Az PowerShell (`<launcher> login --tenant <id>`). The user must run
    interactive sign-ins themselves (prefix with `!` in Copilot CLI).
-2. Choose checklists: default `alz,waf,aprl`. `<launcher> list-checklists` shows the catalogue;
-   `<launcher> list-checklists --remote` lists every checklist in the repository.
-3. Run:
+2. Choose checklists: default `alz,waf,aprl`. `<launcher> list-checklists` shows the catalogue (AI:
+   `ai_lz,azureopenai_sg,azuremachinelearning_sg`; migration: `azure_migrate,dr_migrate`);
+   `<launcher> list-checklists --remote` lists every checklist in the repository. Ask which output formats the
+   user wants (Word, PDF, HTML; default all three).
+3. Run (checklists only, no layers; add `--layers ai_security` or `--layers migration` to get the AI risk register
+   or the migration readiness view on top of their checklists):
 
    ```bash
-   <launcher> run --tenant <TENANT_ID> --skip-azgovviz --checklists alz,waf,aprl [--subscriptions id1,id2]
+   <launcher> run --tenant <TENANT_ID> --skip-azgovviz --checklists alz,waf,aprl --layers none \
+     [--formats docx,pdf,html] [--subscriptions id1,id2]
    ```
 
    Typical duration 1-5 minutes (about 300 unique queries for the default set; Resource Graph throttling
    is handled automatically).
-4. Optionally write the AI analysis exactly as in Step 4 of the `azure-governance-assessment` skill, then
+4. Optionally write the AI analysis exactly as in Step 5 of the `azure-governance-assessment` skill, then
    `<launcher> report --run-dir <run>`.
 5. Summarise per checklist: score (% of evaluated items passing, severity-weighted), counts by status, the
-   High-severity non-compliant items with the number of affected resources, and the report path.
+   High-severity non-compliant items with the number of affected resources, and the document paths.
 
 ## Interpreting results honestly
 

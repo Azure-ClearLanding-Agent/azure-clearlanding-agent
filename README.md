@@ -2,87 +2,158 @@
 
 [![tests](https://github.com/kloba/azgovviz-assessment-plugin/actions/workflows/tests.yml/badge.svg)](https://github.com/kloba/azgovviz-assessment-plugin/actions/workflows/tests.yml)
 
-Run **AzGovViz** (Azure Governance Visualizer) on a selected Microsoft Entra tenant, evaluate the
-**Azure/review-checklists** (Azure Landing Zone, Well-Architected, APRL and more) with Azure Resource Graph,
-let Copilot analyse the evidence, and get a **scored PDF assessment report** (plus the same report as an
-interactive, self-contained HTML file).
+Assess the Azure governance of a Microsoft Entra tenant from GitHub Copilot CLI. The plugin starts with a short
+**questionnaire** (regulations, sovereign target, checklists, output formats, partner day rates), runs **AzGovViz**
+(Azure Governance Visualizer), evaluates the **Azure/review-checklists** with Azure Resource Graph, adds
+**sovereignty**, **AI security** and **migration readiness** layers, lets Copilot analyse the evidence and delivers
+**Word documents** – the assessment report, a **remediation project plan with a partner time and cost estimate**
+and the questionnaire – plus the report as PDF and as an interactive, self-contained HTML file.
 
 ```text
 copilot> /azgov-assess <tenant-id>
-  doctor     PowerShell 7, Az.Accounts, AzAPICall, Reader on the tenant root management group
-  AzGovViz   management groups, Azure Policy, RBAC, Defender for Cloud, network, cost (read-only)
-  ARG        Resource Graph inventory + ALZ / WAF / APRL checklist queries
-  analysis   ~60 scored platform findings, nine design areas, maturity level
-  Copilot    executive summary, top risks, 30/90/180-day roadmap (analysis/ai-insights.json)
-  report     azgov-assessments/<tenant>_<timestamp>/report/Azure-Governance-Assessment_<tenant>_<date>.pdf (+ .html)
+  questionnaire  regulations, data classification, layers, sovereign target, checklists, formats, day rates
+  doctor         PowerShell 7, Az.Accounts, AzAPICall, Reader on the tenant root management group
+  AzGovViz       management groups, Azure Policy, RBAC, PIM, Defender for Cloud, network, cost (read-only)
+  ARG            Resource Graph inventory + ALZ / WAF / APRL / AI / migration checklist queries
+  analysis       ~60 scored findings in nine design areas + sovereignty, AI security and migration layers
+  plan           work packages Now / Next / Later, schedule, partner effort and cost (with contingency)
+  Copilot        executive summary, risks, roadmap, layer commentary (analysis/ai-insights.json)
+  documents      report/Azure-Governance-Assessment_<tenant>_<date>.docx (+ .pdf, .html)
+                 report/Remediation-Project-Plan_<tenant>_<date>.docx
+                 report/Assessment-Questionnaire_<tenant>_<date>.docx
 ```
 
 ![Report preview (synthetic demo tenant)](docs/report-preview.png)
 
-**[Sample report (PDF, 50 pages)](docs/sample-report.pdf)** – a synthetic demo tenant; the executive summary, risks and
-roadmap were written by the plugin's AI analysis step in GitHub Copilot CLI.
+**[Sample report (PDF)](docs/sample-report.pdf)** · **[Sample report (Word)](docs/sample-report.docx)** ·
+**[Sample remediation plan (Word)](docs/sample-remediation-plan.docx)** – a synthetic demo tenant (no real data);
+the narrative was written by the AI analysis step from the run's evidence.
 
 ## What you get
 
 | | |
 |---|---|
-| **Executive summary** | Maturity score (0–100) on a five-level scale, AI-written narrative, severity tiles. |
+| **Questionnaire** | Asked at the start: regulations and frameworks (GDPR, NIS2, DORA, EU AI Act, BSI C5, SecNumCloud, ISO 27001, …), data classification, which layers, sovereign target and boundary, AI risk frameworks, migration tools, which checklists, output formats and documents, currency, partner day rates and contingency. Also available as a Word form to send to a customer. |
+| **Executive summary** | Maturity score (0–100) on a five-level scale, AI-written narrative framed by the regulations you selected, severity tiles, layer scores and the plan totals. |
 | **Nine design areas** | Identity & access, resource organization, governance & policy, security, network, management & monitoring, reliability, cost, performance – each scored from tenant checks (60%) and checklist results (40%). |
+| **Sovereignty readiness** | What to do to become sovereign on each target: **Sovereign Public Cloud** (15 requirements: data boundary and approved regions, Sovereignty Baseline policies, Customer Lockbox, customer-managed keys / Managed HSM, logging), **with confidential computing** (9: confidential VMs and containers, attestation, secure key release) and **Sovereign Private Cloud on Azure Local** (10: Azure Local and Arc estate, connectivity, and which of your workloads have a local equivalent). Requirements evaluated against the tenant, ordered actions per target. |
+| **AI security risks** | The AI estate (Azure OpenAI / AI Services, AI Foundry, Machine Learning, AI Search, model deployments from AzGovViz Model Deployment Insights) and 24 controls in six families (identity, network, data and residency, threat protection, responsible AI, governance), each traced to items of the review-checklists **AI Landing Zone** checklist (the Excel `ai_lz_checklist`) and the Azure OpenAI / Azure ML service guides. An **AI risk register** rates the ten OWASP Top 10 for LLM Applications (2025) risks – likelihood from the exposure found, impact from the data classification, residual risk from the controls in place – with MITRE ATLAS techniques (plus NIST AI RMF / EU AI Act mappings if selected). |
+| **Migration readiness** | The plugin's **Azure Migrate (Azure Catalyst)** and **Dr Migrate** readiness checklists (35 + 17 items in the review-checklists format, 13 with Resource Graph queries), eight landing-zone prerequisites taken from the governance findings, and the migration tooling found in the tenant (projects, discovery sites, replication). |
 | **Top risks + roadmap** | Prioritised by business risk, sequenced Now / Next / Later, every item linked to evidence. |
+| **Remediation project plan** | Work packages per workstream and phase with tasks, dependencies, deliverables and acceptance criteria, a schedule (Gantt), roles and responsibilities, risks and assumptions, and **Appendix A – partner time and cost estimate** (days per role, day rates, cost per work package / phase / workstream, contingency, indicative range) – a separate Word document and a chapter of the report. |
 | **~60 platform findings** | From AzGovViz + Resource Graph: privileged access (owners, guests, service principals, PIM, orphaned and classic admins, wildcard custom roles), management-group structure, policy coverage and enforcement, Defender for Cloud plans and contacts, logging/alerting, network exposure, budgets, orphaned resources, tagging and naming… each with evidence rows and a fix. |
 | **Azure review checklists** | Every ALZ/WAF/APRL item with a Resource Graph query evaluated per resource (compliant / partial / non-compliant / not applicable), manual ALZ items answered with tenant evidence where possible, full searchable item list, export for the official Excel workbook. |
 | **Environment** | Management-group tree, subscriptions table (secure score, Defender plans, budgets, activity-log export), resources by type and region, Advisor and Defender recommendations. |
 
-The **PDF** (A4) has a cover page with the score and maturity scale, numbered sections and page numbers; it is printed
-with headless Microsoft Edge / Google Chrome / Chromium. The **HTML** version is a single file (no external scripts or
-fonts) with light/dark themes and filters. Without a Chromium-based browser only the HTML is produced (it prints to PDF
-from any browser).
+The **Word documents** have a cover page, a contents page (Word offers to update the fields when you open the
+file – answer *Yes*), numbered headings, page numbers and editable tables. The **PDF** (A4) is printed with
+headless Microsoft Edge / Google Chrome / Chromium. The **HTML** version is a single file (no external scripts or
+fonts) with light/dark themes and filters. Choose the formats in the questionnaire (default: all three).
 
 ## Install
 
-Requirements: **GitHub Copilot CLI**, **Python 3.9+**, **PowerShell 7** (for AzGovViz), git (optional).
-Az.Accounts and AzAPICall are installed automatically into the current user scope when missing.
+### 1. Prerequisites
 
-The repository is a one-plugin marketplace (`.github/plugin/marketplace.json`):
+| Component | Needed for | macOS | Windows | Linux |
+|---|---|---|---|---|
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/set-up/install-copilot-cli) and a Copilot subscription | running the plugin | `brew install --cask copilot-cli` | `winget install GitHub.Copilot` | `curl -fsSL https://gh.io/copilot-install \| bash` |
+| Python 3.9 or later | the assessment engine (standard library only) | `brew install python` | `winget install Python.Python.3.12` | `sudo apt install python3` |
+| PowerShell 7 | AzGovViz (skip with `--skip-azgovviz`) | `brew install --cask powershell` | `winget install Microsoft.PowerShell` | [Install PowerShell on Linux](https://learn.microsoft.com/powershell/scripting/install/linux-overview) |
+| Microsoft Edge, Google Chrome or Chromium | the PDF (optional) | usually installed | Edge is built in | `sudo apt install chromium-browser` |
+| Microsoft Word, LibreOffice or another .docx viewer | opening the Word documents | | | |
+| git | downloading AzGovViz (optional – a zip download is used without it) | `xcode-select --install` | `winget install Git.Git` | `sudo apt install git` |
+
+Copilot CLI also installs with npm on every platform (`npm install -g @github/copilot`, Node.js 22+). Start it once
+with `copilot` and sign in with `/login`. The Az PowerShell modules **Az.Accounts** and **AzAPICall** are installed
+automatically into the current user's scope on the first run.
+
+**Azure permissions** – read-only: **Reader** on the tenant root management group (or on the management group /
+subscriptions you assess). Member users need no Microsoft Entra roles; guests and service principals need Microsoft
+Graph read permissions (see the AzGovViz documentation). PIM eligibility needs Microsoft Entra ID P2 (AzGovViz skips
+it otherwise). The plugin never changes Azure resources.
+
+### 2. Install the plugin
+
+From the plugin's marketplace (recommended – updates with one command):
 
 ```bash
 copilot plugin marketplace add kloba/azgovviz-assessment-plugin
 copilot plugin install azgovviz-assessment@azgovviz-assessment-marketplace
-copilot plugin list                                     # -> azgovviz-assessment
 ```
 
-From a local clone use the absolute path instead: `copilot plugin marketplace add /path/to/azgovviz-assessment-plugin`.
+Or directly from the repository: `copilot plugin install kloba/azgovviz-assessment-plugin`.
+
+From a local clone (development): `copilot plugin marketplace add /absolute/path/to/azgovviz-assessment-plugin`
+and the same `install` command – or load it for one session without installing:
+`copilot --plugin-dir /absolute/path/to/azgovviz-assessment-plugin`.
+
+### 3. Check the installation
+
+```bash
+copilot plugin list                 # -> azgovviz-assessment@azgovviz-assessment-marketplace (v2.0.0)
+copilot                             # start a session (plugins load at start-up), then:
+> /azgov-doctor <tenant-id>         # Python, PowerShell 7, modules, GitHub access, Azure sign-in and permissions
+```
+
+`doctor` ends with **Ready.** when everything is in place. If it reports that Az PowerShell is not signed in,
+sign in once with multi-factor authentication in your browser – Copilot shows the exact command, which you run
+yourself with the `!` prefix:
+
+```text
+> ! <plugin folder>/skills/azure-governance-assessment/scripts/azgov-assess login --tenant <tenant-id>
+```
+
+(add `--device-code` on a machine without a browser).
 
 Inside Copilot CLI you now have:
 
 | Kind | Name | Use it for |
 |---|---|---|
-| Skill | `azure-governance-assessment` | Full assessment (AzGovViz + checklists + AI analysis + report) |
+| Skill | `azure-governance-assessment` | Full assessment (questionnaire + AzGovViz + checklists + layers + AI analysis + documents) |
 | Skill | `azure-review-checklists` | Checklists only, Resource Graph only (no PowerShell) |
-| Skill | `azgovviz-deep-dive` | Questions about an existing run ("who is Owner where?") |
+| Skill | `azgovviz-deep-dive` | Questions about an existing run ("who is Owner where?", "what does WP-SOV-01 cost?") |
 | Agent | `azure-governance-assessor` | Consultant persona that drives the skills end to end |
-| Commands | `/azgov-assess`, `/azgov-checklists`, `/azgov-report`, `/azgov-doctor` | Shortcuts |
+| Commands | `/azgov-assess`, `/azgov-questionnaire`, `/azgov-checklists`, `/azgov-report`, `/azgov-doctor` | Shortcuts |
+
+### 4. Update or remove
+
+```bash
+copilot plugin marketplace update azgovviz-assessment-marketplace      # refresh the catalogue
+copilot plugin update azgovviz-assessment@azgovviz-assessment-marketplace
+copilot plugin uninstall azgovviz-assessment@azgovviz-assessment-marketplace
+copilot plugin marketplace remove azgovviz-assessment-marketplace       # optional
+```
+
+Copilot CLI keeps its own copy of installed plugins, so a change in your clone only takes effect after
+`copilot plugin update …` (or when you use `--plugin-dir`). Restart the Copilot session after updating.
+
+### Installation troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `/azgov-…` commands or the skills are missing | Restart `copilot`; check `copilot plugin list`. With a marketplace install use the full name `azgovviz-assessment@azgovviz-assessment-marketplace`. |
+| `Python 3.9+ is required` | Install Python and make sure `python3` (macOS/Linux) or `python` / `py` (Windows) is on the PATH, or set `AZGOV_PYTHON` to the interpreter. |
+| `PowerShell 7 (pwsh) is required` | Install PowerShell 7, or assess with Resource Graph only (`--skip-azgovviz`). |
+| `cannot reach GitHub` in `doctor` | AzGovViz and the review checklists are downloaded from GitHub at run time. Behind a proxy set `HTTPS_PROXY`, or clone both repositories and pass `--azgovviz-path` / `--checklists-path`. |
+| No PDF produced | Install Edge, Chrome or Chromium – or choose Word / HTML only in the questionnaire. |
+| Word asks to update fields | Answer *Yes*: it fills in the contents page and page numbers. |
 
 ## Use
 
 Ask in natural language, or use the commands:
 
 ```text
-> Assess the Azure governance of tenant <tenant-id> and give me the PDF report
+> Assess the Azure governance of tenant <tenant-id> and give me the Word report and a remediation plan
+> /azgov-questionnaire --docx Assessment-Questionnaire.docx       # blank questionnaire for a customer
+> /azgov-assess <tenant-id> --intake intake.json
 > /azgov-checklists <tenant-id> --checklists alz,waf,aprl,aks
+> What do we need to do to run on a Sovereign Private Cloud with Azure Local?
 > Who has Owner on the production subscription in the last assessment?
 ```
 
-Copilot will list tenants if you do not specify one, check prerequisites, ask you to sign in when needed
-(`! …/azgov-assess login --tenant <id>` – MFA happens in your browser), run the assessment, write the AI
-analysis and render the report.
-
-### Permissions
-
-- **Reader** on the tenant root management group (or the management group / subscriptions you assess).
-- Member users need no Entra ID roles; guests or service principals need Graph read permissions
-  (see the AzGovViz documentation). PIM data needs Entra ID P2 – otherwise use `--no-pim`.
-- Everything is **read-only**. The plugin never changes Azure resources.
+Copilot asks the questionnaire first (accepting the defaults takes one reply), lists tenants if you do not specify
+one, checks prerequisites, asks you to sign in when needed, runs the assessment, writes the AI analysis and renders
+the documents.
 
 ## The engine (`azgov-assess`)
 
@@ -90,29 +161,74 @@ The skills drive one stdlib-only Python CLI that you can also run directly:
 
 ```bash
 S=azgovviz-assessment-plugin/skills/azure-governance-assessment/scripts
+$S/azgov-assess questionnaire [--format json] [--docx form.docx]      # the questions (or a Word form)
+$S/azgov-assess intake --out intake.json --set regulations=gdpr,nis2 --set sovereignty.targets=cloud,local ...
 $S/azgov-assess doctor --tenant <id>
-$S/azgov-assess run --tenant <id> [--subscriptions a,b] [--checklists alz,waf,aprl] [--consumption] [--open]
-$S/azgov-assess run --tenant <id> --skip-azgovviz            # Resource Graph + checklists only
-$S/azgov-assess insights-template --run-dir <run>           # contract for the AI analysis step
+$S/azgov-assess run --tenant <id> --intake intake.json [--subscriptions a,b] [--consumption] [--open]
+$S/azgov-assess run --tenant <id> --skip-azgovviz --layers none        # Resource Graph + checklists only
+$S/azgov-assess insights-template --run-dir <run>                     # contract for the AI analysis step
 $S/azgov-assess validate-insights --run-dir <run>
-$S/azgov-assess report --run-dir <run> [--open] [--no-pdf]    # PDF + HTML (PDF via headless Edge/Chrome)
-$S/azgov-assess report --run-dir <run> --baseline <older-run> # adds score deltas and changed findings
+$S/azgov-assess report --run-dir <run> [--formats docx,pdf,html] [--intake new.json] [--open]
+$S/azgov-assess report --run-dir <run> --baseline <older-run>         # adds score deltas and changed findings
 ```
+
+Without `--intake` the defaults apply: GDPR, all three layers with the Sovereign Public Cloud as target (EU Data
+Boundary), ALZ + WAF + APRL plus the layers' checklists, Word + PDF + HTML, all three documents, EUR day rates
+(project manager 1,000, architect 1,400, security 1,300, engineer 1,100, network 1,150, data & AI 1,250) and 15%
+contingency. `--checklists`, `--layers` and `--formats` override the questionnaire.
 
 Pipeline and outputs:
 
 ```
+questionnaire ─> intake.json
 AzGovViz (pwsh, read-only) ─┐
-Resource Graph inventory  ──┼─> analysis/findings.json ──> Copilot writes analysis/ai-insights.json ──> report/*.pdf + .html
-review-checklists (ARG)   ──┘        (scores, findings)        (exec summary, risks, roadmap)
+Resource Graph inventory  ──┼─> analysis/findings.json ─┬─> analysis/layers.json ──────────┐
+review-checklists (ARG)   ──┘   (scores, findings)      └─> analysis/remediation-plan.json ─┼─> Copilot: ai-insights.json
+                                                                                             └─> report/*.docx | .pdf | .html
 ```
 
 ```
 azgov-assessments/<tenant>_<timestamp>/
-  run.json  azgovviz/  inventory.json  checklists/results.json  checklists/graph_results_<key>.json
-  analysis/findings.json  analysis/checklists.assessed.json  analysis/brief.md  analysis/ai-insights.json
-  report/Azure-Governance-Assessment_<tenant>_<date>.pdf  (+ .html)
+  run.json  intake.json  azgovviz/  inventory.json  checklists/results.json  checklists/graph_results_<key>.json
+  analysis/findings.json  analysis/layers.json  analysis/remediation-plan.json  analysis/checklists.assessed.json
+  analysis/brief.md  analysis/ai-insights.json
+  report/Azure-Governance-Assessment_<tenant>_<date>.docx (+ .pdf, .html)
+  report/Remediation-Project-Plan_<tenant>_<date>.docx  report/Assessment-Questionnaire_<tenant>_<date>.docx
 ```
+
+### Layers
+
+A layer evaluates requirements against the tenant's evidence. Each requirement is **met**, **partially met**, a
+**gap**, **no evidence** (the evidence could not be read – never counted as a pass), **manual review** (not visible
+in the Azure control plane: a decision, contract or process) or **not applicable**, and comes with an action.
+Layer scores count met 1, partial 0.5 and gap 0, weighted by severity. Checklists that belong to a layer (AI
+Landing Zone, Azure OpenAI / Azure ML service guides, Azure Migrate, Dr Migrate) are scored in the layer, not in
+the nine design-area scores.
+
+- **Sovereignty readiness** – three targets, each with its own score and ordered actions; the confidential
+  target builds on the public-cloud one. The questionnaire's target(s) are marked *selected* and lead the
+  summary. The result supports evidence for sovereignty requirements; it is not a compliance attestation.
+- **AI security risks** – controls `AIS-01`…`AIS-24`, built from the review-checklists AI content (AI Landing Zone
+  item IDs such as `AI.102` are listed per control) and Resource Graph; the questionnaire's AI frameworks decide
+  which mappings are shown (the OWASP LLM Top 10 is always used: the risk register is built on it). Content
+  filters, Prompt Shields, system prompts and AI processes are not visible in Azure Resource Manager and are marked
+  for manual review.
+- **Migration readiness** – landing-zone prerequisites `MIG-LZ-01`…`08` (from the governance findings) and one
+  control per checklist subcategory (`MIG-A01`…`MIG-D01`, `DRM-A01`…`DRM-D01`) with the item verdicts as evidence.
+  The bundled checklists live in `skills/azure-governance-assessment/checklists/` (see its README). Azure Migrate
+  was renamed Azure Catalyst in November 2026; projects and roles keep their names. The estimate covers readiness
+  and planning, not the migration waves themselves.
+
+### Remediation plan and estimate
+
+Gaps become tasks: failing findings, failing checklist items and layer gaps (plus "confirm" tasks for missing
+evidence and "assess and decide" tasks for manual requirements). Tasks are grouped into work packages per
+workstream and phase (the AI roadmap decides a finding's phase when present), dependencies follow the landing-zone
+order (hierarchy before policy, identity and network before migration, public-cloud sovereignty before
+confidential), and each work package gets days per role from a documented effort model, a schedule and a cost from
+the questionnaire's day rates. Project management, design authority and a re-assessment per phase are added; the
+contingency and an indicative -15% / +25% range are shown. The estimate is a starting point for scoping with a
+delivery partner, not a quote.
 
 ### How checklist results are interpreted
 
@@ -154,7 +270,8 @@ assessment rules – re-score that one with `azgov-assess analyze --run-dir <old
 ```bash
 cd azgovviz-assessment-plugin
 python3 -m unittest discover -s tests -v
-copilot --plugin-dir ./azgovviz-assessment-plugin        # load without installing
+python3 tests/fake_run.py /tmp/azgov-demo --with-azgovviz --with-layers   # synthetic run folder (no Azure access)
+copilot --plugin-dir ./azgovviz-assessment-plugin                # load without installing
 ```
 
 After changing the plugin, refresh the installed copy – Copilot CLI caches installed plugin files:
@@ -164,5 +281,7 @@ After changing the plugin, refresh the installed copy – Copilot CLI caches ins
 
 - [Azure Governance Visualizer (AzGovViz)](https://github.com/Azure/Azure-Governance-Visualizer) by Julian Hayward and contributors (MIT).
 - [Azure Review Checklists](https://github.com/Azure/review-checklists) by the FastTrack for Azure and community contributors (MIT).
+- Dr Migrate is a product of Altra; this plugin only provides a readiness checklist for engagements that use it and
+  is not affiliated with Altra. Azure Migrate / Azure Catalyst and the AI Landing Zone guidance are Microsoft's.
 
-This plugin downloads both projects at run time; it does not redistribute them.
+This plugin downloads AzGovViz and the review checklists at run time; it does not redistribute them.

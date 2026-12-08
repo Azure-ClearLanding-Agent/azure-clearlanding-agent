@@ -1,6 +1,6 @@
 ---
 name: azgovviz-deep-dive
-description: Answer detailed questions about an existing Azure governance assessment run or AzGovViz output folder - who holds Owner where, which policy assignments are not enforced, orphaned role assignments, Defender plan gaps, non-compliant checklist items, resources by subscription - by querying the run's JSON and AzGovViz CSV files. Use after an assessment exists, or when the user points at an AzGovViz output folder.
+description: Answer detailed questions about an existing Azure governance assessment run or AzGovViz output folder - who holds Owner where, which policy assignments are not enforced, orphaned role assignments, Defender plan gaps, non-compliant checklist items, what is missing for the chosen sovereign target, which AI resources are exposed, what a work package of the remediation plan contains or costs, resources by subscription - by querying the run's JSON and AzGovViz CSV files. Use after an assessment exists, or when the user points at an AzGovViz output folder.
 ---
 
 # AzGovViz / assessment deep dive
@@ -13,9 +13,15 @@ Use this skill to answer follow-up questions with evidence from files - no new A
   point at a plain AzGovViz output folder (files named `AzGovViz_<version>_<timestamp>_<mgId>_*.csv`).
 - Key files in a run:
   - `analysis/findings.json` - scored findings (`id`, `domain`, `severity`, `status`, `summary`, `evidence`).
+  - `analysis/layers.json` - sovereignty / AI security / migration layers: `groups` (e.g. the sovereign targets
+    cloud, cloud_confidential, local), `controls` (`id`, `status` met|partial|gap|unknown|manual|not_applicable,
+    `evidence`, `evidenceTable`, `action`, `relatedFindings`), ordered `actions`, `extra` tables.
+  - `analysis/remediation-plan.json` - `workPackages` (tasks, roles, days, cost, weeks, dependencies), `phases`,
+    `roles`, `totals` (with contingency and range), `assumptions`, `exclusions`.
+  - `intake.json` - the questionnaire answers (regulations, sovereign target, formats, day rates).
   - `analysis/checklists.assessed.json` - every checklist item with `status`, `counts`, `resources`, `query`.
   - `inventory.json` - Resource Graph inventory (subscriptions, type counts, Defender plans, Advisor, Key Vault,
-    storage, NSG exposure, budgets, activity-log export...).
+    storage, NSG exposure, budgets, activity-log export... and the layer probes `sov_*`, `ai_*`, `mig_*`).
   - `azgovviz/*.csv` - AzGovViz exports, **semicolon-delimited**. See
     `../azure-governance-assessment/references/azgovviz-outputs.md` for what each file contains.
 

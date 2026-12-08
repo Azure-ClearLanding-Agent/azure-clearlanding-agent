@@ -120,6 +120,61 @@ def _split_csv(value: Optional[str]) -> List[str]:
     return list(dict.fromkeys(v.strip() for v in (value or "").split(",") if v.strip()))
 
 
+# ----------------------------------------------------------------------------------------------
+# Intake (questionnaire answers) of a run
+# ----------------------------------------------------------------------------------------------
+def _read_intake_file(path: str) -> Dict[str, Any]:
+    from . import intake
+    raw, problems = intake.load(Path(path).expanduser())
+    if raw is None:
+        raise SystemExit("error: " + "; ".join(problems))
+    problems = intake.validate(raw)
+    if problems:
+        raise SystemExit("error: intake answers are not valid:\n  " + "\n  ".join(problems))
+    return raw
+
+
+def _resolve_intake(args: argparse.Namespace, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Normalised intake: --intake file (or the run's saved intake), then explicit command-line options win."""
+    from . import intake
+    raw: Dict[str, Any] = dict(base or {})
+    if getattr(args, "intake", None):
+        raw = _read_intake_file(args.intake)
+    if getattr(args, "checklists", None) is not None:
+        raw["checklists"] = args.checklists
+    if getattr(args, "layers", None) is not None:
+        raw["layers"] = args.layers
+    if getattr(args, "formats", None):
+        raw.setdefault("output", {})["formats"] = args.formats
+    it = intake.normalize(raw)
+    if getattr(args, "pdf", True) is False:
+        it["output"]["formats"] = [f for f in it["output"]["formats"] if f != "pdf"] or ["html"]
+    return it
+
+
+def _run_intake(run: "Run") -> Dict[str, Any]:
+    from . import intake
+    return intake.for_run(run.dir, run.data)
+
+
+def _layer_list_arg(value: str) -> List[str]:
+    from .intake import LAYERS
+    keys = [] if value.strip().lower() in ("", "none") else _split_csv(value.lower())
+    unknown = [k for k in keys if k not in LAYERS]
+    if unknown:
+        raise argparse.ArgumentTypeError(f"unknown layer(s) {', '.join(unknown)} (choose from {', '.join(LAYERS)})")
+    return keys
+
+
+def _format_list_arg(value: str) -> List[str]:
+    from .intake import FORMATS
+    keys = _split_csv(value.lower())
+    unknown = [k for k in keys if k not in FORMATS]
+    if unknown or not keys:
+        raise argparse.ArgumentTypeError(f"formats: choose from {', '.join(FORMATS)}")
+    return keys
+
+
 def _json_obj_arg(value: str) -> Dict[str, Any]:
     try:
         data = json.loads(value)
@@ -211,7 +266,8 @@ def stage_azgovviz(run: Run, args: argparse.Namespace) -> bool:
 
 def stage_inventory_and_checklists(run: Run, args: argparse.Namespace, tokens: TokenProvider) -> bool:
     from . import checklists as cl
-    from . import inventory
+    from . import inventory, layers
+    intake = _run_intake(run)
     try:
         client = _build_scope(args, run.tenant_id, tokens)
     except (AuthError, ArgError) as exc:
@@ -230,8 +286,11 @@ def stage_inventory_and_checklists(run: Run, args: argparse.Namespace, tokens: T
 
     if not getattr(args, "skip_inventory", False):
         run.set_stage("inventory", "running", startedAt=util.iso())
-        util.log(f"Inventory: Resource Graph over {client.scope.describe(run.tenant_id or '')}")
-        inv = inventory.collect(client, run.tenant_id, args.subscriptions or [])
+        util.log(f"Inventory: Resource Graph over {client.scope.describe(run.tenant_id or '')}"
+                 + (f" (+ evidence for {', '.join(intake['layers'])})" if intake["layers"] else ""))
+        inv = inventory.collect(client, run.tenant_id, args.subscriptions or [],
+                                extra_queries=layers.probes(intake["layers"]),
+                                extra_arm=layers.arm_probes(intake["layers"]))
         util.write_json(run.dir / "inventory.json", inv)
         failed = len(inv.get("errors") or {})
         run.set_stage("inventory", "ok" if not failed else "partial", durationSec=inv.get("durationSec"),
@@ -240,7 +299,7 @@ def stage_inventory_and_checklists(run: Run, args: argparse.Namespace, tokens: T
                 f"({len(inv.get('subscriptions') or [])} subscriptions, {failed} probe(s) unavailable)")
     inv = util.read_json(run.dir / "inventory.json", None)
 
-    keys = args.checklists
+    keys = args.checklists if args.checklists is not None else intake["checklists"]
     if not keys:
         run.set_stage("checklists", "skipped")
         return True
@@ -312,21 +371,40 @@ def _stage_analysis(run: Run, baseline: Optional[str] = None) -> Dict[str, Any]:
     if assessed_checklists:
         util.write_json(run.dir / "analysis" / "checklists.assessed.json", assessed_checklists, indent=None)
     util.write_json(run.dir / "analysis" / "findings.json", result)
-    util.write_text(run.dir / "analysis" / "brief.md", analysis.brief_markdown(result))
+    intake = _run_intake(run)
+    layer_results = analysis.analyze_layers(run.dir, run.data, result, assessed_checklists, intake)
+    util.write_json(run.dir / "analysis" / "layers.json",
+                    {"schema": "azgov-assess/layers@1", "generatedAt": util.iso(), "layers": layer_results})
+    plan = None
+    if intake["plan"]["enabled"]:
+        from . import insights, projectplan
+        ai = insights.sanitize(insights.load(run.dir / "analysis" / "ai-insights.json")[0])
+        plan = projectplan.build(result, assessed_checklists, layer_results, intake, ai)
+        util.write_json(run.dir / "analysis" / "remediation-plan.json", plan)
+        t = plan["totals"]
+        util.ok(f"Remediation plan: {len(plan['workPackages'])} work packages, {t['days']:,} partner days, "
+                f"{plan['currency']} {t['costWithContingency']:,} incl. contingency, {plan['durationWeeks']} weeks")
+    else:
+        (run.dir / "analysis" / "remediation-plan.json").unlink(missing_ok=True)
+    util.write_text(run.dir / "analysis" / "brief.md",
+                    analysis.brief_markdown(result, layers=layer_results, plan=plan, intake=intake))
     ov = result["scores"]["overall"]
     counts = result["summary"]["failedBySeverity"]
     run.set_stage("analysis", "ok", overallScore=ov["score"], rating=ov["rating"]["name"],
-                  findings=len(result["findings"]), failedBySeverity=counts)
+                  findings=len(result["findings"]), failedBySeverity=counts,
+                  layers={k: v.get("score") for k, v in layer_results.items()},
+                  plan={"workPackages": len(plan["workPackages"]), **plan["totals"]} if plan else None)
     util.ok(f"Analysis: overall {ov['score']} ({ov['rating']['name']}); failing findings "
             f"high={counts.get('high', 0)} medium={counts.get('medium', 0)} low={counts.get('low', 0)}")
     return result
 
 
 def stage_report(run: Run, open_browser: bool = False, output: Optional[str] = None,
-                 pdf: bool = True) -> Tuple[Path, Optional[Path]]:
-    """Render the HTML report and (by default) print it to PDF - the PDF is the deliverable."""
+                 formats: Optional[List[str]] = None) -> Dict[str, Path]:
+    """Write the deliverables in the intake's formats: Word documents (report, remediation plan, questionnaire),
+    the PDF report (printed from the HTML report) and the interactive HTML report."""
     try:
-        return _stage_report(run, open_browser, output, pdf)
+        return _stage_report(run, open_browser, output, formats)
     except BaseException as exc:
         run.set_stage("report", "failed", error=f"{type(exc).__name__}: {exc}"[:500])
         raise
@@ -340,39 +418,65 @@ def _report_targets(output: Optional[str]) -> Tuple[Optional[Path], Optional[Pat
     suffix = out.suffix.lower()
     if suffix == ".pdf":
         return out.with_suffix(".html"), out
+    if suffix == ".docx":
+        return out.with_suffix(".html"), None
     if suffix not in (".html", ".htm"):
         out = out.with_name(out.name + ".html")
     return out, None
 
 
-def _stage_report(run: Run, open_browser: bool, output: Optional[str], pdf: bool) -> Tuple[Path, Optional[Path]]:
+def _stage_report(run: Run, open_browser: bool, output: Optional[str],
+                  formats: Optional[List[str]]) -> Dict[str, Path]:
     from . import report
     run.set_stage("report", "running", startedAt=util.iso())
+    intake = _run_intake(run)
+    formats = formats or intake["output"]["formats"]
+    documents = intake["output"]["documents"]
     html_out, pdf_out = _report_targets(output)
-    path = report.render_run(run.dir, output=html_out)
-    util.ok(f"HTML report: {path}")
-    pdf_path = report.build_pdf(run.dir, path, pdf_out) if pdf else None
-    if pdf_path:
-        util.ok(f"PDF report: {pdf_path}")
-    elif pdf and not report.find_browser():
-        util.warn("PDF not produced: it needs Microsoft Edge, Google Chrome or Chromium. The HTML report prints to "
-                  "PDF from any browser (Print > Save as PDF).")
-    elif pdf:
-        util.warn("PDF export failed (the browser produced no file) - the HTML report is complete.")
-    elif (pdf_out or path.with_suffix(".pdf")).exists():
-        util.warn(f"{(pdf_out or path.with_suffix('.pdf')).name} is from an earlier render and was not updated (--no-pdf)")
+    produced: Dict[str, Path] = {}
+    path: Optional[Path] = None
+    if "html" in formats or "pdf" in formats:  # the PDF is printed from the HTML report
+        path = report.render_run(run.dir, output=html_out)
+        produced["html"] = path
+        if "pdf" in formats:
+            pdf_path = report.build_pdf(run.dir, path, pdf_out)
+            if pdf_path:
+                produced["pdf"] = pdf_path
+            elif not report.find_browser():
+                util.warn("PDF not produced: it needs Microsoft Edge, Google Chrome or Chromium. The HTML report prints "
+                          "to PDF from any browser (Print > Save as PDF).")
+            else:
+                util.warn("PDF export failed (the browser produced no file) - the HTML report is complete.")
+        elif (pdf_out or path.with_suffix(".pdf")).exists():
+            util.warn(f"{(pdf_out or path.with_suffix('.pdf')).name} is from an earlier render and was not updated")
+    if "docx" in formats:
+        from . import wordreport
+        target_dir = (html_out or path).parent if (html_out or path) else None
+        produced.update(wordreport.write_documents(run.dir, documents, target_dir,
+                                                   stem=(html_out or path).stem if (html_out or path) else None))
+    if "html" not in formats and "html" in produced and "pdf" in produced:
+        produced.pop("html").unlink(missing_ok=True)  # only the intermediate for the PDF was wanted
+    for kind, p in produced.items():
+        util.ok(f"{wordreport_label(kind)}: {p}")
 
     def rel(p: Path) -> str:
         return str(p.relative_to(run.dir)) if p.is_relative_to(run.dir) else str(p)
 
     insights = (run.dir / "analysis" / "ai-insights.json").exists()
-    run.set_stage("report", "ok", path=rel(path), pdf=rel(pdf_path) if pdf_path else None,
-                  aiInsights=insights, bytes=path.stat().st_size)
+    main = produced.get("docx") or produced.get("pdf") or produced.get("html")
+    run.set_stage("report", "ok", path=rel(main) if main else None, files={k: rel(p) for k, p in produced.items()},
+                  pdf=rel(produced["pdf"]) if "pdf" in produced else None, aiInsights=insights,
+                  bytes=main.stat().st_size if main else 0)
     run.data["finishedAt"] = util.iso()
     run.save()
-    if open_browser:
-        webbrowser.open((pdf_path or path).as_uri())
-    return path, pdf_path
+    if open_browser and main:
+        webbrowser.open((produced.get("pdf") or produced.get("docx") or main).as_uri())
+    return produced
+
+
+def wordreport_label(kind: str) -> str:
+    return {"html": "HTML report", "pdf": "PDF report", "docx": "Word report", "plan": "Word remediation plan",
+            "questionnaire": "Word questionnaire"}.get(kind, kind)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -380,6 +484,7 @@ def _stage_report(run: Run, open_browser: bool, output: Optional[str], pdf: bool
 # ----------------------------------------------------------------------------------------------
 def cmd_run(args: argparse.Namespace) -> int:
     tenant_id = _pick_tenant(args)
+    intake = _resolve_intake(args)
     tokens = TokenProvider(tenant_id, args.auth)
     root = Path(args.output_dir or os.environ.get("AZGOV_OUTPUT_DIR", "azgov-assessments")).expanduser().resolve()
     tenant: Dict[str, Any] = {"tenantId": tenant_id}
@@ -388,7 +493,11 @@ def cmd_run(args: argparse.Namespace) -> int:
             tenant.update({"displayName": t.get("displayName"), "defaultDomain": t.get("defaultDomain")})
     options = {k: v for k, v in vars(args).items() if k not in ("func",) and not callable(v)}
     run = Run.create(root, tenant, options)
+    util.write_json(run.dir / "intake.json", intake)
     util.log(f"Assessment run folder: {run.dir}")
+    util.log(f"Scope from the questionnaire: checklists {', '.join(intake['checklists']) or 'none'}; layers "
+             f"{', '.join(intake['layers']) or 'none'}; documents {', '.join(intake['output']['documents'])} as "
+             f"{', '.join(intake['output']['formats'])}")
     started = time.time()
 
     azgv_ok = False
@@ -396,28 +505,37 @@ def cmd_run(args: argparse.Namespace) -> int:
         azgv_ok = stage_azgovviz(run, args)
     else:
         run.set_stage("azgovviz", "skipped")
+    args.checklists = None  # resolved into the run's intake
     arg_ok = stage_inventory_and_checklists(run, args, tokens)
     if not azgv_ok and not arg_ok:
         util.err("Neither AzGovViz nor Resource Graph data could be collected - nothing to analyse.")
         util.err(tokens.login_hint())
         return 2
     result = stage_analysis(run, args.baseline)
-    path, pdf_path = stage_report(run, open_browser=args.open, pdf=args.pdf)
-    _print_summary(run, result, path, pdf_path, time.time() - started)
+    produced = stage_report(run, open_browser=args.open)
+    _print_summary(run, result, produced, time.time() - started)
     return 0
 
 
-def _print_summary(run: Run, result: Dict[str, Any], path: Path, pdf_path: Optional[Path], seconds: float) -> None:
+def _print_summary(run: Run, result: Dict[str, Any], produced: Dict[str, Path], seconds: float) -> None:
     ov = result["scores"]["overall"]
+    layers = (util.read_json(run.dir / "analysis" / "layers.json", {}) or {}).get("layers") or {}
+    plan = util.read_json(run.dir / "analysis" / "remediation-plan.json", None)
     print(json.dumps({
         "runDir": str(run.dir),
-        "report": str(path),
-        "pdf": str(pdf_path) if pdf_path else None,
+        "files": {k: str(p) for k, p in produced.items()},
+        "report": str(produced["html"]) if "html" in produced else None,
+        "pdf": str(produced["pdf"]) if "pdf" in produced else None,
+        "docx": str(produced["docx"]) if "docx" in produced else None,
         "findings": str(run.dir / "analysis" / "findings.json"),
         "brief": str(run.dir / "analysis" / "brief.md"),
         "overallScore": ov["score"],
         "maturity": ov["rating"]["name"],
         "failedBySeverity": result["summary"]["failedBySeverity"],
+        "layers": {k: {"score": v.get("score"), "gaps": (v.get("counts") or {}).get("gap")} for k, v in layers.items()},
+        "plan": {"workPackages": len(plan["workPackages"]), "days": plan["totals"]["days"],
+                 "cost": plan["totals"]["costWithContingency"], "currency": plan["currency"],
+                 "weeks": plan["durationWeeks"]} if plan else None,
         "durationSec": round(seconds, 1),
         "nextStep": "Write analysis/ai-insights.json (see `azgov-assess insights-template`) then `azgov-assess report`.",
     }, indent=2))
@@ -452,20 +570,48 @@ def _analysis_stale(run: Run) -> bool:
 
 def cmd_report(args: argparse.Namespace) -> int:
     run = Run(_resolve_run_dir(args.run_dir))
-    if args.reanalyze or args.baseline or _analysis_stale(run):
+    reanalyze = args.reanalyze or args.baseline or _analysis_stale(run)
+    if args.intake:
+        previous = _run_intake(run)
+        new = _resolve_intake(args)
+        util.write_json(run.dir / "intake.json", new)
+        missing = [k for k in new["layers"] if k not in previous["layers"]]
+        if missing:
+            util.warn(f"layers {', '.join(missing)} were not part of this run: their evidence was not collected, so "
+                      "they show as 'not assessed' - run a new assessment to include them")
+        reanalyze = True
+    elif not (run.dir / "analysis" / "layers.json").exists():
+        reanalyze = True  # analysed by an older version: build the layers and the plan
+    if reanalyze:
         stage_analysis(run, args.baseline)
     if (run.dir / "analysis" / "ai-insights.json").exists():
         from . import insights
         data, problems = insights.load(run.dir / "analysis" / "ai-insights.json")
         if data is not None:
-            problems = insights.validate(data, util.read_json(run.dir / "analysis" / "findings.json", {}))
+            problems = insights.validate(data, util.read_json(run.dir / "analysis" / "findings.json", {}),
+                                         _layer_keys(run), _control_ids(run))
         for p in problems:
             util.warn(f"ai-insights.json: {p}")
-    path, pdf_path = stage_report(run, open_browser=args.open, output=args.output, pdf=args.pdf)
-    print(str(path))
-    if pdf_path:
-        print(str(pdf_path))
+        if not reanalyze and (run.dir / "analysis" / "remediation-plan.json").exists():
+            stage_analysis(run, args.baseline)  # the plan follows the AI roadmap's phases
+    formats = args.formats
+    if formats is None and not args.pdf:
+        formats = [f for f in _run_intake(run)["output"]["formats"] if f != "pdf"] or ["html"]
+    produced = stage_report(run, open_browser=args.open, output=args.output, formats=formats)
+    for key in ("docx", "plan", "questionnaire", "pdf", "html"):
+        if key in produced:
+            print(str(produced[key]))
     return 0
+
+
+def _layer_keys(run: Run) -> List[str]:
+    return list(((util.read_json(run.dir / "analysis" / "layers.json", {}) or {}).get("layers") or {}).keys())
+
+
+def _control_ids(run: Run) -> List[str]:
+    """Layer control IDs (SOV-CL-01, AIS-07, MIG-A01 ...) - the AI analysis may reference them like findings."""
+    layers = (util.read_json(run.dir / "analysis" / "layers.json", {}) or {}).get("layers") or {}
+    return [c.get("id") for res in layers.values() for c in res.get("controls") or [] if c.get("id")]
 
 
 def cmd_insights_template(args: argparse.Namespace) -> int:
@@ -475,7 +621,8 @@ def cmd_insights_template(args: argparse.Namespace) -> int:
     if findings is None:
         findings = stage_analysis(run)
     target = run.dir / "analysis" / "ai-insights.template.json"
-    util.write_json(target, insights.template(findings))
+    util.write_json(target, insights.template(findings, _layer_keys(run),
+                                              plan=(run.dir / "analysis" / "remediation-plan.json").exists()))
     print(json.dumps({"template": str(target), "writeTo": str(run.dir / "analysis" / "ai-insights.json"),
                       "brief": str(run.dir / "analysis" / "brief.md"),
                       "schema": insights.SCHEMA_DOC}, indent=2))
@@ -490,12 +637,66 @@ def cmd_validate_insights(args: argparse.Namespace) -> int:
         util.err("analysis/ai-insights.json not found")
         return 1
     if data is not None:
-        problems = insights.validate(data, util.read_json(run.dir / "analysis" / "findings.json", {}))
+        problems = insights.validate(data, util.read_json(run.dir / "analysis" / "findings.json", {}), _layer_keys(run),
+                                     _control_ids(run))
     if problems:
         for p in problems:
             util.err(p)
         return 1
     util.ok("ai-insights.json is valid")
+    return 0
+
+
+def cmd_questionnaire(args: argparse.Namespace) -> int:
+    from . import intake
+    if args.docx:
+        from . import wordreport
+        data = intake.normalize(_read_intake_file(args.intake)) if args.intake else None
+        path = wordreport.write_questionnaire(Path(args.docx).expanduser().resolve(), data)
+        util.ok(f"Word questionnaire: {path}")
+        print(str(path))
+        return 0
+    if args.format == "json":
+        print(json.dumps({"schema": intake.SCHEMA, "questions": intake.questions_json()}, indent=2))
+    else:
+        print(intake.questions_markdown())
+    return 0
+
+
+def cmd_intake(args: argparse.Namespace) -> int:
+    """Create or update an intake (questionnaire answers) file from --set answers."""
+    from . import intake
+    target = Path(args.out or args.intake or "intake.json").expanduser().resolve()
+    source = args.intake or (str(target) if target.exists() and not args.reset else None)
+    raw: Dict[str, Any] = {}
+    if source:
+        loaded, problems = intake.load(Path(source).expanduser())
+        if loaded is None:
+            raise SystemExit("error: " + "; ".join(problems))
+        raw = loaded
+    for pair in args.set or []:
+        key, sep, value = pair.partition("=")
+        if not sep:
+            raise SystemExit(f"error: --set expects id=value, got {pair!r}")
+        try:
+            intake.set_answer(raw, key.strip(), value)
+        except ValueError as exc:
+            raise SystemExit(f"error: {exc}")
+    raw["schema"] = intake.SCHEMA
+    raw["answeredAt"] = util.iso()
+    problems = intake.validate(raw)
+    if problems:
+        for p in problems:
+            util.err(p)
+        return 1
+    util.write_json(target, raw)
+    normalized = intake.normalize(raw)
+    if args.json:
+        print(json.dumps(normalized, indent=2))
+    else:
+        for q, a in intake.summary_rows(normalized):
+            print(f"- {q}: {a}")
+        print(f"\nSaved {target}. Use it with: azgov-assess run --tenant <id> --intake {target}")
     return 0
 
 
@@ -555,12 +756,20 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if pwsh:
         script = ("$v=$PSVersionTable.PSVersion.ToString(); $a=(Get-Module -ListAvailable Az.Accounts | Sort-Object Version -Desc | Select-Object -First 1).Version;"
                   "$c=(Get-Module -ListAvailable AzAPICall | Sort-Object Version -Desc | Select-Object -First 1).Version;"
-                  "\"$v|$a|$c\"")
+                  "$r=(@(Get-PSRepository -ErrorAction SilentlyContinue) | ForEach-Object { $_.Name }) -join ',';"
+                  "\"$v|$a|$c|$r\"")
         proc = util.run([pwsh, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], timeout=60)
-        parts = (proc.stdout.strip().splitlines() or ["||"])[-1].split("|") + ["", "", ""]
+        parts = (proc.stdout.strip().splitlines() or ["|||"])[-1].split("|") + ["", "", "", ""]
         add("pwsh", parts[0].startswith("7"), f"PowerShell {parts[0]}")
         add("Az.Accounts", bool(parts[1]), parts[1] or "missing (auto-installed on first run)", required=False)
-        add("AzAPICall", bool(parts[2]), parts[2] or "missing (auto-installed on first run)", required=False)
+        add("AzAPICall", bool(parts[2]), (parts[2] + " (AzGovViz installs the version it needs)") if parts[2]
+            else "missing (auto-installed on first run)", required=False)
+        repos = [r for r in parts[3].split(",") if r]
+        add("ps-repository", bool(repos),
+            ("PowerShell repositories: " + ", ".join(repos)
+             + ("" if "PSGallery" in repos else " (PSGallery not registered - modules install from these)"))
+            if repos else "no PowerShell repository registered - missing modules cannot be installed; run "
+                          "`Register-PSRepository -Default` in pwsh", required=False)
     else:
         add("pwsh", False, "PowerShell 7 not found - required for AzGovViz (https://aka.ms/powershell)")
     add("git", bool(util.which("git")), util.which("git") or "missing (zip download fallback is used)", required=False)
@@ -653,7 +862,8 @@ def _add_azgovviz_args(p: argparse.ArgumentParser) -> None:
     g.add_argument("--quick", action="store_true", help="Faster AzGovViz run (no PIM, fewer details)")
     g.add_argument("--consumption", action="store_true", help="Collect Azure consumption (cost) data")
     g.add_argument("--consumption-days", type=int, default=30)
-    g.add_argument("--no-pim", action="store_true", help="Skip PIM eligibility (needs Entra ID P2 / Graph permission)")
+    g.add_argument("--no-pim", action="store_true",
+                   help="Skip PIM eligibility (AzGovViz 6.7.4+ reads it with Reader when the tenant has Entra ID P2)")
     g.add_argument("--alz-policy-checker", action="store_true",
                    help="Run AzGovViz ALZ policy assignments checker (ALZ management group structure)")
     g.add_argument("--scrub-pii", action="store_true", help="Do not show user names/UPNs in role assignments")
@@ -666,31 +876,59 @@ def _add_azgovviz_args(p: argparse.ArgumentParser) -> None:
 def _add_checklist_args(p: argparse.ArgumentParser) -> None:
     from .checklists import DEFAULT_SET
     g = p.add_argument_group("Azure review checklists")
-    g.add_argument("--checklists", "-c", type=_split_csv, default=list(DEFAULT_SET),
-                   help=f"Checklists to evaluate (default: {','.join(DEFAULT_SET)}; '' to skip). "
-                        "See `azgov-assess list-checklists`.")
+    g.add_argument("--checklists", "-c", type=_split_csv, default=None,
+                   help=f"Checklists to evaluate (default: from --intake, else {','.join(DEFAULT_SET)}; '' to skip). "
+                        "Checklists of the enabled layers are added. See `azgov-assess list-checklists`.")
     g.add_argument("--checklists-ref", default="main", help="Git ref of Azure/review-checklists")
     g.add_argument("--checklists-path", help="Local clone of Azure/review-checklists (offline)")
     g.add_argument("--workers", type=int, default=4, help="Parallel Resource Graph queries")
     g.add_argument("--skip-inventory", action="store_true", help=argparse.SUPPRESS)
 
 
+def _add_intake_args(p: argparse.ArgumentParser) -> None:
+    g = p.add_argument_group("Questionnaire answers (see `azgov-assess questionnaire`)")
+    g.add_argument("--intake", help="intake.json with the questionnaire answers (`azgov-assess intake --set ...`)")
+    g.add_argument("--layers", type=_layer_list_arg, default=None,
+                   help="Layers to add: sovereignty,ai_security,migration or 'none' (default: from --intake, else all)")
+    g.add_argument("--formats", type=_format_list_arg, default=None,
+                   help="Output formats: docx,pdf,html (default: from --intake, else all three)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="azgov-assess",
-                                     description="Azure governance assessment: AzGovViz + Azure review checklists "
-                                                 "-> scored PDF + HTML report.")
+                                     description="Azure governance assessment: AzGovViz + Azure review checklists + "
+                                                 "sovereignty / AI security / migration layers -> Word, PDF and HTML "
+                                                 "report and a remediation project plan.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--verbose", "-v", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("questionnaire", help="Show the intake questionnaire (or write it as a Word form)")
+    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--docx", help="Write the questionnaire as a Word document to this path (blank form, or "
+                                  "pre-filled with --intake)")
+    p.add_argument("--intake", help="Answers to pre-fill the Word questionnaire with")
+    p.set_defaults(func=cmd_questionnaire)
+
+    p = sub.add_parser("intake", help="Record questionnaire answers in an intake.json (--set id=value ...)")
+    p.add_argument("--set", action="append", metavar="ID=VALUE",
+                   help="Answer a question, e.g. regulations=gdpr,nis2 or sovereignty.targets=cloud,local "
+                        "(repeatable; lists comma separated; 'none' clears)")
+    p.add_argument("--intake", help="Existing answers to start from (default: --out if it exists)")
+    p.add_argument("--out", help="Where to write the answers (default: intake.json)")
+    p.add_argument("--reset", action="store_true", help="Start from the defaults instead of the existing --out file")
+    p.add_argument("--json", action="store_true", help="Print the normalised answers as JSON")
+    p.set_defaults(func=cmd_intake)
 
     p = sub.add_parser("run", help="Full assessment: AzGovViz -> inventory -> checklists -> analysis -> report")
     _add_scope_args(p)
     _add_azgovviz_args(p)
     _add_checklist_args(p)
+    _add_intake_args(p)
     p.add_argument("--skip-azgovviz", action="store_true", help="Resource Graph only (no PowerShell needed)")
     p.add_argument("--no-tenant-lookup", dest="tenant_lookup", action="store_false", help=argparse.SUPPRESS)
-    p.add_argument("--open", action="store_true", help="Open the PDF (or HTML) report when done")
-    p.add_argument("--no-pdf", dest="pdf", action="store_false", help="Skip the PDF export (HTML report only)")
+    p.add_argument("--open", action="store_true", help="Open the PDF (or Word / HTML) report when done")
+    p.add_argument("--no-pdf", dest="pdf", action="store_false", help="Skip the PDF export")
     p.add_argument("--baseline", help="Previous run folder to compare against (trend section)")
     p.set_defaults(func=cmd_run)
 
@@ -711,13 +949,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--baseline", help="Previous run folder to compare against (trend)")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("report", help="(Re)render the PDF and HTML report (merges analysis/ai-insights.json if present)")
+    p = sub.add_parser("report", help="(Re)write the documents: Word, PDF and HTML (merges analysis/ai-insights.json)")
     p.add_argument("--run-dir")
-    p.add_argument("--output", help="Output path: name.html (PDF written beside it) or name.pdf (HTML beside it)")
+    p.add_argument("--output", help="Output path: name.html / name.pdf / name.docx (the other formats beside it)")
     p.add_argument("--reanalyze", action="store_true", help="Re-run the analysis stage first")
     p.add_argument("--baseline", help="Previous run folder to compare against (implies --reanalyze)")
-    p.add_argument("--no-pdf", dest="pdf", action="store_false",
-                   help="Skip the PDF (by default the report is also printed to PDF with headless Edge/Chrome)")
+    p.add_argument("--intake", help="Replace the run's questionnaire answers (output formats, documents, day rates)")
+    p.add_argument("--formats", type=_format_list_arg, default=None, help="Override the formats: docx,pdf,html")
+    p.add_argument("--no-pdf", dest="pdf", action="store_false", help="Skip the PDF this time")
     p.add_argument("--pdf", dest="pdf", action="store_true", help=argparse.SUPPRESS)  # default; kept for old scripts
     p.add_argument("--open", action="store_true")
     p.set_defaults(func=cmd_report)

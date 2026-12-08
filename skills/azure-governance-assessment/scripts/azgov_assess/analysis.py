@@ -14,7 +14,8 @@ from .azgovviz import AzGovVizData
 
 # Bump when finding logic or checklist query corrections change verdicts: a trend against a baseline scored with
 # other rules is marked indicative (re-running `azgov-assess analyze` on the baseline re-scores it).
-RULES_VERSION = 4
+# v5: checklists owned by a layer (AI, migration) are scored in the layer, not in the design areas; PIM eligibility.
+RULES_VERSION = 5
 
 
 @dataclass
@@ -134,11 +135,16 @@ def analyze_run(run_dir: Path, run_data: Dict[str, Any]) -> Dict[str, Any]:
     finding_dicts = [f.to_dict() for f in findings]
 
     assist = _assist_checklists(finding_dicts, checklists)
+    owned = _owned_checklists()
     if checklists:
         for cl in checklists.get("checklists", []):
             for item in cl.get("items", []):
                 item["domain"] = scoring.domain_for_checklist_item(cl["key"], item)
-    scores = scoring.score_domains(finding_dicts, checklists)
+            if cl["key"] in owned:
+                cl["layer"] = owned[cl["key"]]
+    scored = {**checklists, "checklists": [c for c in checklists.get("checklists", []) if c["key"] not in owned]} \
+        if checklists else checklists
+    scores = scoring.score_domains(finding_dicts, scored)
 
     by_status = Counter(f["status"] for f in finding_dicts)
     failed_sev = Counter(f["severity"] for f in finding_dicts if f["status"] in ("fail", "warn"))
@@ -150,7 +156,10 @@ def analyze_run(run_dir: Path, run_data: Dict[str, Any]) -> Dict[str, Any]:
     failing_items: List[Dict[str, Any]] = []
     seen_guids = set()
     for cl in (checklists or {}).get("checklists", []):
-        checklist_summary.append({"key": cl["key"], "title": cl["title"], **cl["summary"]})
+        checklist_summary.append({"key": cl["key"], "title": cl["title"], **cl["summary"],
+                                  **({"layer": cl["layer"]} if cl.get("layer") else {})})
+        if cl.get("layer"):  # reported and planned by its layer
+            continue
         for item in cl.get("items", []):
             if item.get("status") not in ("non_compliant", "partial") or item.get("guid") in seen_guids:
                 continue
@@ -200,6 +209,32 @@ def analyze_run(run_dir: Path, run_data: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _owned_checklists() -> Dict[str, str]:
+    from .layers import checklist_owners
+    return checklist_owners()
+
+
+def analyze_layers(run_dir: Path, run_data: Dict[str, Any], result: Dict[str, Any],
+                   checklists: Optional[Dict[str, Any]], intake: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """Sovereignty, AI security and migration layers (analysis/layers.json) for the layers the intake enables."""
+    from .layers import LayerContext, run_layers
+    if not intake.get("layers"):
+        return {}
+    azgv_dir = run_dir / "azgovviz"
+    azgv = AzGovVizData(azgv_dir) if azgv_dir.exists() else None
+    ctx = LayerContext(tenant=result.get("tenant") or run_data.get("tenant") or {},
+                       inventory=util.read_json(run_dir / "inventory.json", None) or {},
+                       azgv=azgv if azgv and azgv.available else None, findings=result.get("findings") or [],
+                       checklists=checklists, intake=intake, facts=result.get("facts") or {})
+    out = run_layers(ctx, intake["layers"])
+    for key, res in out.items():
+        util.ok(f"{res.get('title') or key}: "
+                + (f"score {res['score']}" if res.get("score") is not None else "not scored")
+                + f" - {res['counts'].get('gap', 0)} gaps, {res['counts'].get('partial', 0)} partial, "
+                  f"{res['counts'].get('manual', 0)} manual")
+    return out
+
+
 def _assist_checklists(findings: List[Dict[str, Any]], checklists: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Use platform findings as evidence for ALZ checklist items without an automated verdict
     (no query, no matching resources, a listing, or an upstream query that Resource Graph rejects)."""
@@ -235,7 +270,8 @@ def _assist_checklists(findings: List[Dict[str, Any]], checklists: Optional[Dict
 # ----------------------------------------------------------------------------------------------
 # Brief for the AI step
 # ----------------------------------------------------------------------------------------------
-def brief_markdown(result: Dict[str, Any], max_findings: int = 60) -> str:
+def brief_markdown(result: Dict[str, Any], max_findings: int = 60, layers: Optional[Dict[str, Dict[str, Any]]] = None,
+                   plan: Optional[Dict[str, Any]] = None, intake: Optional[Dict[str, Any]] = None) -> str:
     t = result.get("tenant") or {}
     sc = result["scores"]
     lines = [f"# Azure governance assessment brief - {t.get('displayName') or t.get('tenantId')}", ""]
@@ -309,9 +345,63 @@ def brief_markdown(result: Dict[str, Any], max_findings: int = 60) -> str:
         for c in t.get("changes", [])[:30]:
             lines.append(f"- {c['id']} {c['change']}: {c['before']} -> {c['after']} - {c['title']}")
     lines.append("")
+    lines.extend(layers_brief(layers or {}, plan, intake))
     lines.append("Write `analysis/ai-insights.json` following `azgov-assess insights-template`. "
-                 "Reference finding IDs; do not invent facts.")
+                 "Reference finding IDs and layer control IDs; do not invent facts.")
     return "\n".join(lines) + "\n"
+
+
+def layers_brief(layers: Dict[str, Dict[str, Any]], plan: Optional[Dict[str, Any]],
+                 intake: Optional[Dict[str, Any]], max_controls: int = 25) -> List[str]:
+    """Brief sections for the questionnaire answers, the layers and the remediation plan."""
+    lines: List[str] = []
+    if intake:
+        from . import intake as intake_mod
+        lines += ["## Questionnaire answers (scope of this assessment)", ""]
+        lines += [f"- {q}: {a}" for q, a in intake_mod.summary_rows(intake) if a != "-"]
+        lines.append("")
+    for res in layers.values():
+        lines.append(f"## {res.get('title')} (`{res.get('key')}`) - score "
+                     f"{res['score'] if res.get('score') is not None else 'n/a'}")
+        if res.get("summary"):
+            lines.append(res["summary"])
+        for g in res.get("groups") or []:
+            c = g.get("counts") or {}
+            lines.append(f"- {g.get('title')} (`{g.get('key')}`){' [selected]' if g.get('selected') else ''}: score "
+                         f"{g['score'] if g.get('score') is not None else 'n/a'}; met {c.get('met', 0)}, partial "
+                         f"{c.get('partial', 0)}, gap {c.get('gap', 0)}, unknown {c.get('unknown', 0)}, "
+                         f"manual {c.get('manual', 0)}")
+        gaps = [c for c in res.get("controls") or [] if c.get("status") in ("gap", "partial")]
+        gaps.sort(key=lambda c: (scoring.SEVERITY_ORDER.get(c.get("severity") or "medium", 9), c.get("id") or ""))
+        if gaps:
+            lines.append("")
+            lines.append("Gaps (high severity first):")
+        for c in gaps[:max_controls]:
+            lines.append(f"- **{c.get('id')}** [{(c.get('status') or '').upper()} / {c.get('severity')}] "
+                         f"({c.get('group')}) {c.get('title')} - {c.get('evidence') or ''}")
+            if c.get("action"):
+                lines.append(f"  - Action: {c['action']}")
+        if len(gaps) > max_controls:
+            lines.append(f"- ... {len(gaps) - max_controls} more in analysis/layers.json")
+        if res.get("actions"):
+            lines.append("")
+            lines.append("Ordered actions:")
+            for a in res["actions"][:15]:
+                lines.append(f"{a.get('order')}. {a.get('title')} ({a.get('phase')}, effort {a.get('effort')}; "
+                             f"controls {', '.join(a.get('controls') or [])})")
+        lines.append("")
+    if plan and plan.get("workPackages"):
+        t = plan.get("totals") or {}
+        cur = plan.get("currency") or ""
+        lines += ["## Remediation project plan (analysis/remediation-plan.json)", "",
+                  f"- {len(plan['workPackages'])} work packages, {t.get('days', 0):,} partner days, "
+                  f"{cur} {t.get('costWithContingency', 0):,} incl. {plan.get('contingencyPct', 0):g}% contingency, "
+                  f"about {plan.get('durationWeeks')} weeks"]
+        for ph in plan.get("phases") or []:
+            lines.append(f"- {ph.get('title')}: {ph.get('workPackages')} work packages, {ph.get('days', 0):,} days, "
+                         f"{cur} {ph.get('cost', 0):,}")
+        lines.append("")
+    return lines
 
 
 def _top_checklist_failures(result: Dict[str, Any], limit: int = 25) -> List[str]:
@@ -389,8 +479,9 @@ def compare(current: Dict[str, Any], baseline: Dict[str, Any], baseline_dir: str
             return (sc["description"],)
         return (tuple(sorted(sc.get("managementGroups") or [])), tuple(sorted(sc.get("subscriptions") or [])))
 
-    def checklist_keys(res: Dict[str, Any]) -> List[str]:
-        return sorted(c.get("key") for c in (res.get("summary") or {}).get("checklists", []) if c.get("key"))
+    def checklist_keys(res: Dict[str, Any]) -> List[str]:  # layer checklists do not change the design-area scores
+        return sorted(c.get("key") for c in (res.get("summary") or {}).get("checklists", [])
+                      if c.get("key") and not c.get("layer"))
     same_text = (current.get("scope") or {}).get("description") == (baseline.get("scope") or {}).get("description")
     if None not in (scope(current), scope(baseline)) and scope(current) != scope(baseline) and not same_text:
         source_diff.append(f"scope differs (baseline: {(baseline.get('scope') or {}).get('description') or 'n/a'}; "

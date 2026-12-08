@@ -1,7 +1,7 @@
 {
   "name": "azgovviz-assessment",
-  "description": "Azure governance assessment for GitHub Copilot CLI: runs AzGovViz (Azure Governance Visualizer) on a selected tenant, evaluates the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL) with Azure Resource Graph, scores nine design areas and produces an AI-analysed PDF assessment report (plus a self-contained, interactive HTML version).",
-  "version": "1.1.0",
+  "description": "Azure governance assessment for GitHub Copilot CLI: a short questionnaire (regulations, sovereign target, formats, checklists), AzGovViz (Azure Governance Visualizer) and the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AI Landing Zone, Azure Migrate, Dr Migrate) evaluated with Azure Resource Graph, sovereignty (Sovereign Public Cloud, confidential computing, Azure Local), AI security and migration readiness layers, and an AI-analysed report with a remediation project plan and partner time and cost estimate - delivered as Word documents, PDF and interactive HTML.",
+  "version": "2.0.0",
   "author": {
     "name": "Taras Kloba",
     "url": "https://github.com/kloba"
@@ -20,7 +20,16 @@
     "review-checklists",
     "azure-policy",
     "rbac",
-    "assessment"
+    "assessment",
+    "sovereignty",
+    "sovereign-cloud",
+    "azure-local",
+    "confidential-computing",
+    "ai-security",
+    "azure-migrate",
+    "dr-migrate",
+    "word",
+    "remediation-plan"
   ],
   "category": "cloud-governance",
   "agents": "agents/",

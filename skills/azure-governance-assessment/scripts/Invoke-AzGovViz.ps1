@@ -47,6 +47,24 @@ function Write-Step([string]$Message) { Write-Host "[azgovviz] $Message" -Foregr
 function Write-Ok([string]$Message) { Write-Host "[  ok   ] $Message" -ForegroundColor Green }
 function Write-Problem([string]$Message) { Write-Host "[problem] $Message" -ForegroundColor Yellow }
 
+function Install-RequiredModule([string]$Name, [string]$Version) {
+    # PSGallery is not always registered (machines on an internal feed have other repositories): use it when it is,
+    # otherwise every registered repository; PSResourceGet (PowerShell 7.4+) has its own repository list.
+    $problems = @()
+    $p = @{ Name = $Name; Scope = 'CurrentUser'; Force = $true; AllowClobber = $true; ErrorAction = 'Stop' }
+    if ($Version) { $p.RequiredVersion = $Version }
+    if (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue) { $p.Repository = 'PSGallery' }
+    try { Install-Module @p; return } catch { $problems += "Install-Module: $($_.Exception.Message)" }
+    if (Get-Command Install-PSResource -ErrorAction SilentlyContinue) {
+        $r = @{ Name = $Name; Scope = 'CurrentUser'; TrustRepository = $true; Quiet = $true; ErrorAction = 'Stop' }
+        if ($Version) { $r.Version = $Version }
+        try { Install-PSResource @r; return } catch { $problems += "Install-PSResource: $($_.Exception.Message)" }
+    }
+    Write-Problem "Could not install $Name $Version - $($problems -join ' | ')"
+    Write-Problem "Install it yourself (e.g. Install-Module $Name $(if ($Version) { "-RequiredVersion $Version " })-Scope CurrentUser; register the gallery first with Register-PSRepository -Default if needed) and run again."
+    exit 13
+}
+
 if ($PSVersionTable.PSVersion.Major -lt 7) {
     Write-Problem "PowerShell 7+ is required (found $($PSVersionTable.PSVersion)). Install from https://aka.ms/powershell"
     exit 3
@@ -69,7 +87,7 @@ $OutputPath = (Resolve-Path $OutputPath).Path
 Write-Step 'Checking Az.Accounts module'
 if (-not (Get-Module -ListAvailable -Name Az.Accounts)) {
     Write-Step 'Installing Az.Accounts (CurrentUser scope)'
-    Install-Module -Name Az.Accounts -Scope CurrentUser -Force -AllowClobber -Repository PSGallery
+    Install-RequiredModule -Name Az.Accounts
 }
 Import-Module Az.Accounts -ErrorAction Stop
 $azAccountsVersion = (Get-Module Az.Accounts).Version.ToString()
@@ -193,16 +211,17 @@ if ($azApiCallVersion) {
     $have = Get-Module -ListAvailable -Name AzAPICall | Where-Object { $_.Version.ToString() -eq $azApiCallVersion }
     if (-not $have) {
         Write-Step "Installing AzAPICall $azApiCallVersion (CurrentUser scope)"
-        Install-Module -Name AzAPICall -RequiredVersion $azApiCallVersion -Scope CurrentUser -Force -AllowClobber -Repository PSGallery
+        Install-RequiredModule -Name AzAPICall -Version $azApiCallVersion
     }
     Write-Ok "AzAPICall $azApiCallVersion"
 }
 
 # ---------------------------------------------------------------------------------------------
 # Compatibility: Azure retired classic subscription administrators (31 August 2024) and the
-# Microsoft.Authorization/classicAdministrators API now answers 404 InvalidResourceType, which AzGovViz 6.7.x
-# (AzAPICall <= 1.4.2) treats as fatal - the whole run stops. Run a copy of the script, next to the original,
-# whose classic-administrator collection returns immediately. Nothing is patched if the function changed upstream.
+# Microsoft.Authorization/classicAdministrators API now answers 404 InvalidResourceType, which AzGovViz 6.7.0-6.7.2
+# (AzAPICall <= 1.4.1) treats as fatal - the whole run stops. Run a copy of the script, next to the original,
+# whose classic-administrator collection returns immediately. Nothing is patched if the function changed upstream
+# (AzGovViz 6.7.3 removed it).
 # ---------------------------------------------------------------------------------------------
 $runFile = $scriptFile
 $compatibility = @()
@@ -254,13 +273,17 @@ $params = @{
     CsvDelimiter               = ';'
 }
 if ($SubscriptionIds) { $params.SubscriptionIdWhitelist = $SubscriptionIds }
-# PIM eligibility reporting needs a service principal with PrivilegedAccess.Read.AzureResources;
-# AzGovViz switches it off for user accounts anyway (after an interactive pause), so do it up front.
-if ($NoPIM -or $Quick -or "$($ctx.Account.Type)" -eq 'User') { $params.NoPIMEligibility = $true }
+# Before 6.7.4 PIM eligibility reporting needed a service principal with PrivilegedAccess.Read.AzureResources and
+# AzGovViz switched it off for user accounts after an interactive pause, so it is switched off up front there.
+# 6.7.4 reads eligibility from ARM (Reader is enough) and falls back by itself when Entra ID P2 is missing.
+$pimNeedsSp = $true
+try { $pimNeedsSp = [version]$productVersion -lt [version]'6.7.4' } catch { }
+if ($NoPIM -or $Quick -or ("$($ctx.Account.Type)" -eq 'User' -and $pimNeedsSp)) { $params.NoPIMEligibility = $true }
 if ($Quick) {
     $params.NoResourceProvidersDetailed = $true
     $params.NoScopeInsights = $true
     $params.NoALZPolicyVersionChecker = $true
+    if (-not $pimNeedsSp) { $params.NoFoundryModelDeployments = $true }  # parameter exists from 6.7.4
 }
 if ($IncludeConsumption) { $params.DoAzureConsumption = $true; $params.AzureConsumptionPeriod = $ConsumptionDays }
 if ($ALZPolicyAssignmentsChecker) { $params.ALZPolicyAssignmentsChecker = $true }

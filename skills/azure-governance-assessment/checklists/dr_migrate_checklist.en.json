@@ -1,0 +1,289 @@
+{
+  "items": [
+    {
+      "category": "Set up",
+      "subcategory": "Deployment and data",
+      "text": "Confirm the Dr Migrate deployment model (Azure Marketplace deployment or SaaS), where it stores the discovery data, and that this meets the data-residency and confidentiality requirements.",
+      "description": "Discovery data describes the whole server estate; treat it as confidential and keep it where the requirements allow.",
+      "waf": "Security",
+      "service": "Dr Migrate",
+      "guid": "7f3c0055-0df2-5b8b-af80-5dda56668fee",
+      "id": "DRM-A01.01",
+      "severity": "High",
+      "link": "https://docs.altra.cloud/docs/overview/"
+    },
+    {
+      "category": "Set up",
+      "subcategory": "Deployment and data",
+      "text": "Restrict access to Dr Migrate to the migration team (Microsoft Entra ID sign-in for Marketplace deployments) and review it when the project ends.",
+      "description": "The tool holds inventory, costs and plans for the whole estate.",
+      "waf": "Security",
+      "service": "Dr Migrate",
+      "guid": "0b62c981-759f-5ad0-9217-2aace71576f7",
+      "id": "DRM-A01.02",
+      "severity": "Medium",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Set up",
+      "subcategory": "Deployment and data",
+      "text": "Connect the Azure Migrate (Azure Catalyst) project as the discovery source and check the collection health before planning.",
+      "description": "Dr Migrate plans from the Azure Migrate discovery data; gaps there become gaps in the plan.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "d85d7b17-2ca4-5936-98db-3a8395a7170b",
+      "id": "DRM-A01.03",
+      "severity": "High",
+      "link": "https://docs.altra.cloud/docs/user-guide/execute/",
+      "graph": "resources | where type in~ ('microsoft.offazure/vmwaresites','microsoft.offazure/hypervsites','microsoft.offazure/serversites','microsoft.offazure/mastersites','microsoft.offazure/importsites') | summarize n=count() | project compliant = n > 0"
+    },
+    {
+      "category": "Set up",
+      "subcategory": "Deployment and data",
+      "text": "Enrich the inventory with CMDB or inventory exports: application names, owners, environments and criticality.",
+      "description": "Application context from the CMDB improves the mapping and the wave plan.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "16de1496-6581-559f-81a3-65852e8b6f92",
+      "id": "DRM-A01.04",
+      "severity": "Medium",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Set up",
+      "subcategory": "Deployment and data",
+      "text": "Configure the TCO settings (Azure pricing settings and the on-premises cost benchmark) with finance.",
+      "description": "The cost comparison and business case use these settings.",
+      "waf": "Cost",
+      "service": "Dr Migrate",
+      "guid": "f8e0f0f5-87f6-5bfd-bed7-4621b6b5191e",
+      "id": "DRM-A01.05",
+      "severity": "Medium",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Application mapping",
+      "text": "Map every in-scope server to an application (CMDB Assistant, import or manual mapping) and have the application owners confirm the mapping.",
+      "description": "Applications are the unit of treatment and wave planning.",
+      "waf": "Reliability",
+      "service": "Dr Migrate",
+      "guid": "d142a016-e545-5577-a913-3802a16692a8",
+      "id": "DRM-B01.01",
+      "severity": "High",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Application mapping",
+      "text": "Validate application dependencies so that tightly coupled applications move in the same wave.",
+      "description": "Dependency information from discovery needs owner confirmation for applications with shared components.",
+      "waf": "Reliability",
+      "service": "Dr Migrate",
+      "guid": "3c2497ef-d1e1-5f9e-b2b2-56687bdf327a",
+      "id": "DRM-B01.02",
+      "severity": "High",
+      "link": "https://docs.altra.cloud/docs/overview/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Goals and treatments",
+      "text": "Set the migration goals (rehost, light modernization, full transformation), priorities and constraints.",
+      "description": "The goals drive the recommended strategy, treatments and modernization targets.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "b073c5f5-7f8b-5d9a-af15-a6ef0455006f",
+      "id": "DRM-B02.01",
+      "severity": "Medium",
+      "link": "https://docs.altra.cloud/docs/user-guide/plan/migration-planning/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Goals and treatments",
+      "text": "Review and approve the 6R treatment (rehost, replatform, refactor, retain, retire, replace) of every application and server.",
+      "description": "Recommended treatments are a starting point; the owners must agree them.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "168c8828-f6fc-59bc-81c1-9a94264cf4e6",
+      "id": "DRM-B02.02",
+      "severity": "High",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Goals and treatments",
+      "text": "Review the recommended modernization targets (Azure IaaS or PaaS services) against the landing-zone standards and the security and sovereignty requirements.",
+      "description": "A target service must be approved, available in the chosen regions and supported by the operations team.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "e97b50f5-9cb8-5424-b7ab-080d7df94789",
+      "id": "DRM-B02.03",
+      "severity": "Medium",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Assess",
+      "subcategory": "Goals and treatments",
+      "text": "Check the application sizing and complexity estimates and adjust them for known constraints (licensing, vendor support, change freezes).",
+      "description": "Effort estimates feed the wave plan and the partner budget.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "32f2f637-fcc2-5f07-9268-7aa717781f65",
+      "id": "DRM-B02.04",
+      "severity": "Medium",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Plan",
+      "subcategory": "Business case and waves",
+      "text": "Agree the cost analysis (current versus future cost) and the business-case assumptions with finance and the sponsors.",
+      "description": "The business case justifies the programme and sets the savings to track.",
+      "waf": "Cost",
+      "service": "Dr Migrate",
+      "guid": "106972f9-a27d-5100-9a57-3be01cc2ea52",
+      "id": "DRM-C01.01",
+      "severity": "High",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Plan",
+      "subcategory": "Business case and waves",
+      "text": "Plan migration waves from treatment, size, affinity, dependencies and business windows; review and edit the recommended waves.",
+      "description": "Waves keep dependent applications together and spread the cutover risk.",
+      "waf": "Reliability",
+      "service": "Dr Migrate",
+      "guid": "3327d961-b87c-5f97-bece-799163f56e7e",
+      "id": "DRM-C01.02",
+      "severity": "High",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    },
+    {
+      "category": "Plan",
+      "subcategory": "Business case and waves",
+      "text": "Feed the landing-zone design (subscriptions, networks, policies, sovereignty controls) from the planned applications and their requirements.",
+      "description": "The first wave needs its target landing zone ready.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "a5b0b803-7e62-598c-a4a5-91d6a3c40bc1",
+      "id": "DRM-C01.03",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/"
+    },
+    {
+      "category": "Execute",
+      "subcategory": "Handover to Azure Migrate",
+      "text": "Synchronise the agreed application mappings, VM sizes, treatments, dependencies and waves to Azure Migrate (Azure Catalyst) for execution.",
+      "description": "Execution in Azure Migrate must use the plan that was agreed.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "14c9170d-ad1e-5ac5-8d4f-6c96c5a9bf62",
+      "id": "DRM-D01.01",
+      "severity": "High",
+      "link": "https://docs.altra.cloud/docs/user-guide/execute/",
+      "graph": "resources | where type =~ 'microsoft.migrate/migrateprojects' | summarize n=count() | project compliant = n > 0"
+    },
+    {
+      "category": "Execute",
+      "subcategory": "Handover to Azure Migrate",
+      "text": "Track wave progress and sign-off status, and update the plan with actual results and lessons learned.",
+      "description": "Later waves are planned better with the results of earlier ones.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "5c20ddb0-974e-59da-8c11-51222c4b3194",
+      "id": "DRM-D01.02",
+      "severity": "Medium",
+      "link": "https://docs.altra.cloud/docs/user-guide/execute/"
+    },
+    {
+      "category": "Execute",
+      "subcategory": "Handover to Azure Migrate",
+      "text": "Share the executive report (business case, wave plan, progress) with the steering committee and keep it with the project records.",
+      "description": "Sponsors decide on scope and budget from these reports.",
+      "waf": "Operations",
+      "service": "Dr Migrate",
+      "guid": "99dbf6de-105f-5039-8091-018772688001",
+      "id": "DRM-D01.03",
+      "severity": "Low",
+      "link": "https://learn.drmigrate.com/docs/partner-resources/cheat-sheet/"
+    }
+  ],
+  "categories": [
+    {
+      "name": "Set up"
+    },
+    {
+      "name": "Assess"
+    },
+    {
+      "name": "Plan"
+    },
+    {
+      "name": "Execute"
+    }
+  ],
+  "waf": [
+    {
+      "name": "Reliability"
+    },
+    {
+      "name": "Security"
+    },
+    {
+      "name": "Cost"
+    },
+    {
+      "name": "Operations"
+    },
+    {
+      "name": "Performance"
+    }
+  ],
+  "yesno": [
+    {
+      "name": "Yes"
+    },
+    {
+      "name": "No"
+    }
+  ],
+  "status": [
+    {
+      "name": "Not verified",
+      "description": "This check has not been looked at yet"
+    },
+    {
+      "name": "Open",
+      "description": "There is an action item associated to this check"
+    },
+    {
+      "name": "Fulfilled",
+      "description": "This check has been verified, and there are no further action items associated to it"
+    },
+    {
+      "name": "Not required",
+      "description": "Recommendation understood, but not needed by current requirements"
+    },
+    {
+      "name": "N/A",
+      "description": "Not applicable for current design"
+    }
+  ],
+  "severities": [
+    {
+      "name": "High"
+    },
+    {
+      "name": "Medium"
+    },
+    {
+      "name": "Low"
+    }
+  ],
+  "metadata": {
+    "name": "Dr Migrate Readiness Review",
+    "state": "Preview",
+    "waf": "all",
+    "timestamp": "December 8, 2026",
+    "source": "azgovviz-assessment plugin (bundled; not part of Azure/review-checklists)"
+  }
+}

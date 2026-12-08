@@ -185,9 +185,9 @@
     document.querySelectorAll("details").forEach(function (d) { d.open = true; });
   }
 
-  // ---------- checklist item rows expand ----------
+  // ---------- checklist item and layer control rows expand ----------
   // the recommendation text is a <button> (keyboard + screen readers); a click anywhere on the row also toggles
-  document.querySelectorAll("tr.item-row").forEach(function (row) {
+  document.querySelectorAll("tr.item-row, tr.ctl-row").forEach(function (row) {
     var btn = row.querySelector(".row-toggle");
     row.addEventListener("click", function (ev) {
       if (ev.target.closest("a")) return;

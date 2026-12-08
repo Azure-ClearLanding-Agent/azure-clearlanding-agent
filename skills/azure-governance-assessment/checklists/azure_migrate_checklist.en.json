@@ -1,0 +1,514 @@
+{
+  "items": [
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Project and access",
+      "text": "Create an Azure Migrate (Azure Catalyst) project in a geography that meets the data-residency requirements.",
+      "description": "The project stores discovery, assessment and replication metadata in the selected geography. Choose it before discovery starts; it cannot be moved later.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "aebd31db-308c-5207-a0f8-724e1bc90d24",
+      "id": "MIG-A01.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/quickstart-create-project",
+      "graph": "resources | where type =~ 'microsoft.migrate/migrateprojects' | summarize n=count() | project compliant = n > 0"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Project and access",
+      "text": "Grant least-privilege access with the Azure Migrate built-in roles (Azure Migrate Owner, Azure Migrate Decide and Plan Expert, Azure Migrate Execute Expert) instead of subscription Owner or Contributor.",
+      "description": "The built-in roles scope each migration phase; the team no longer needs Owner or Contributor on the subscription.",
+      "waf": "Security",
+      "service": "Entra",
+      "guid": "b4e18929-af8f-581c-881f-49fe03784cc1",
+      "id": "MIG-A01.02",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/prepare-azure-accounts",
+      "graph": "authorizationresources | where type =~ 'microsoft.authorization/roleassignments' | extend rd = tolower(tostring(properties.roleDefinitionId)) | summarize n=countif(rd endswith 'fd8ea4d5-6509-4db0-bada-356ab233b4fa' or rd endswith '7859c0b0-0bb9-4994-bd12-cd529af7d646' or rd endswith '1cfa4eac-9a23-481c-a793-bfb6958e836b') | project compliant = n > 0"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Project and access",
+      "text": "Use private endpoints for Azure Migrate when discovery, assessment and replication traffic must not use public endpoints.",
+      "description": "Private endpoint connectivity keeps appliance and replication traffic on ExpressRoute or VPN; it is chosen when the project is created.",
+      "waf": "Security",
+      "service": "microsoft.migrate/migrateprojects",
+      "guid": "1b393cdf-eabe-5ba6-bd64-64c988cfc7a9",
+      "id": "MIG-A01.03",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/how-to-use-azure-migrate-with-private-endpoints",
+      "graph": "resources | where type =~ 'microsoft.migrate/migrateprojects' | project id, name, location, compliant = tostring(properties.publicNetworkAccess) =~ 'Disabled' or array_length(properties.privateEndpointConnections) > 0"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Project and access",
+      "text": "Check the support matrix for every source platform and operating system in scope (VMware, Hyper-V, physical servers, AWS, Google Cloud).",
+      "description": "Unsupported operating systems, boot types or disk sizes change the migration path and the plan.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "b0272280-436a-5394-8421-0ba8d56a4812",
+      "id": "MIG-A01.04",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/migrate-support-matrix"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Prepare the target landing zone before the first wave: management groups, subscriptions, Azure Policy, RBAC, networking, monitoring and backup for the migrated workloads.",
+      "description": "Servers that land in an unprepared environment inherit no guardrails; fixing them afterwards costs more than preparing the landing zone first.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "3c9b3f9e-7504-5900-b0af-3a97c052b4a3",
+      "id": "MIG-A02.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Establish hybrid connectivity (site-to-site VPN or ExpressRoute) between the source datacentre and the target virtual networks.",
+      "description": "Replication, test migrations, cutover and the coexistence period depend on private connectivity with enough bandwidth.",
+      "waf": "Reliability",
+      "service": "VPN",
+      "guid": "54d414e2-a0f6-5982-b6e4-eeac0d837e54",
+      "id": "MIG-A02.02",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/azure-best-practices/connectivity-to-azure",
+      "graph": "resources | where type in~ ('microsoft.network/virtualnetworkgateways','microsoft.network/expressroutecircuits','microsoft.network/vpngateways','microsoft.network/expressroutegateways') | summarize n=count() | project compliant = n > 0"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Plan IP addressing, DNS and name resolution for migrated servers (keep or change IP addresses, DNS forwarding between on-premises and Azure).",
+      "description": "Address and DNS decisions decide the cutover steps and which dependencies break.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "3b39675e-655d-5316-9d49-c840df9fd4fb",
+      "id": "MIG-A02.03",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/prepare-for-migration"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Make identity services available in Azure for domain-joined servers (domain controllers in Azure or Microsoft Entra Domain Services) before the first cutover.",
+      "description": "Domain-joined servers need a reachable domain controller after cutover, also when the on-premises link fails.",
+      "waf": "Security",
+      "service": "Azure Migrate",
+      "guid": "12c60ce8-1188-54d1-b847-5f81d0b266a6",
+      "id": "MIG-A02.04",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/ready/landing-zone/design-area/identity-access-active-directory-hybrid-identity"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Check regional capacity and subscription quotas (vCPUs per VM family, public IP addresses, storage) in the target regions for every wave.",
+      "description": "Quota increases can take days; request them before the wave starts.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "0533133b-24e7-50bb-bab4-c0ab285daf27",
+      "id": "MIG-A02.05",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/quotas/quickstart-increase-quota-portal"
+    },
+    {
+      "category": "Plan and prepare",
+      "subcategory": "Target landing zone",
+      "text": "Provide a Log Analytics workspace and a Recovery Services vault in the target regions for monitoring and backup of migrated servers.",
+      "description": "Migrated servers must be monitored and backed up from the day of cutover.",
+      "waf": "Operations",
+      "service": "ARS",
+      "guid": "62310f58-2dd9-5502-855e-67699485da30",
+      "id": "MIG-A02.06",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/backup/backup-azure-vms-introduction",
+      "graph": "resources | where type in~ ('microsoft.operationalinsights/workspaces','microsoft.recoveryservices/vaults') | summarize la=countif(type =~ 'microsoft.operationalinsights/workspaces'), rsv=countif(type =~ 'microsoft.recoveryservices/vaults') | project compliant = la > 0 and rsv > 0"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Discover every source environment in scope: deploy and register the Azure Migrate appliance, use Arc-based discovery for Arc-enabled servers, or import an inventory.",
+      "description": "Assessments, business cases and wave plans are only as complete as the discovery behind them.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "2b063103-96da-5d01-8241-d28c3a192f2d",
+      "id": "MIG-B01.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/migrate-appliance",
+      "graph": "resources | where type in~ ('microsoft.offazure/vmwaresites','microsoft.offazure/hypervsites','microsoft.offazure/serversites','microsoft.offazure/mastersites','microsoft.offazure/importsites') | summarize n=count() | project compliant = n > 0"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Keep the appliance updated (auto-update on), store the discovery credentials securely and restrict access to the appliance host.",
+      "description": "The appliance holds credentials to the source environment.",
+      "waf": "Security",
+      "service": "Azure Migrate",
+      "guid": "1f73e8e3-58d2-593d-aa3b-c150e28dc0fe",
+      "id": "MIG-B01.02",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/common-questions-appliance"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Collect performance data for at least one business cycle (typically 30 days) before sizing the target VMs.",
+      "description": "Performance-based sizing on a short sample under- or over-sizes the servers.",
+      "waf": "Performance",
+      "service": "Azure Migrate",
+      "guid": "b3dd34d7-c3e7-58e1-b794-e275363bf409",
+      "id": "MIG-B01.03",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/tutorial-assess-vmware-azure-vm"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Run dependency analysis (agentless where supported) and use it to group servers that must move together.",
+      "description": "Missed dependencies are the most common cause of failed cutovers.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "3ba5ff95-a6e3-5087-babc-217bba7541ee",
+      "id": "MIG-B01.04",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/concepts-dependency-visualization"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Map discovered servers to applications and owners, and classify them with the Environment and Migration Intent tags.",
+      "description": "Applications, not servers, are the unit of planning; the tags change sizing and wave planning.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "33907dcc-c668-56f5-8626-d8022e1e38a9",
+      "id": "MIG-B01.05",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/define-manage-applications"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Discovery",
+      "text": "Review the security insights (end-of-support operating systems and software, vulnerable components) before choosing the migration path.",
+      "description": "End-of-support systems need an upgrade, extended security updates or a different target.",
+      "waf": "Security",
+      "service": "Azure Migrate",
+      "guid": "d881d522-f41a-559d-9c71-37d9f34c902b",
+      "id": "MIG-B01.06",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/insights-overview"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Assessment and business case",
+      "text": "Build a business case (total cost of ownership, Azure Hybrid Benefit, reservations or savings plan) and agree it with the sponsors.",
+      "description": "The business case sets the cost target that later right-sizing is measured against.",
+      "waf": "Cost",
+      "service": "Azure Migrate",
+      "guid": "6975be35-40db-5540-8a80-94848c0398f0",
+      "id": "MIG-B02.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/concepts-business-case-calculation"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Assessment and business case",
+      "text": "Create performance-based assessments per wave with the agreed target region, VM series, pricing option and Azure Hybrid Benefit settings.",
+      "description": "Assessment settings drive the target sizes that replication will use.",
+      "waf": "Cost",
+      "service": "Azure Migrate",
+      "guid": "62b4ec2f-7f35-53ac-b58a-18d08901b57d",
+      "id": "MIG-B02.02",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/how-to-create-assessment"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Assessment and business case",
+      "text": "Resolve 'Ready with conditions' and 'Not ready' results (unsupported OS, boot type, disk size) or choose another target such as Azure VMware Solution, a PaaS service or Azure Local.",
+      "description": "Unresolved readiness issues block replication or fail the test migration.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "77d5f7fb-2793-5e72-9d28-c0f2fdbcb58a",
+      "id": "MIG-B02.03",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/tutorial-assess-vmware-azure-vm"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Assessment and business case",
+      "text": "Decide the migration strategy per application (rehost, replatform, refactor, rearchitect, replace, retire, retain) and its target service.",
+      "description": "The strategy decides the tool, effort and wave of each application.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "507dea43-1c48-57b6-8399-2f51cb0870e0",
+      "id": "MIG-B02.04",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/migration/rationalization-strategies"
+    },
+    {
+      "category": "Discover and assess",
+      "subcategory": "Assessment and business case",
+      "text": "Plan migration waves from dependencies, business windows and risk; start with a low-risk pilot wave.",
+      "description": "Waves keep dependent applications together and limit the blast radius of each cutover.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "79b91a37-4f8f-58a9-a733-76077cb5b88b",
+      "id": "MIG-B02.05",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/wave-plan-overview"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Replication and testing",
+      "text": "Replicate with the migration tool (agentless for VMware and Hyper-V where supported, agent-based otherwise) and size the replication bandwidth and schedule.",
+      "description": "Replication must complete its initial copy and keep the delta small before the cutover window.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "a29a567c-085f-58e8-a0d8-5de4707ad178",
+      "id": "MIG-C01.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/tutorial-migrate-vmware"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Replication and testing",
+      "text": "Run a test migration of every server into an isolated virtual network and have the application owner validate it before cutover.",
+      "description": "Test migrations find boot, driver, licensing and dependency problems without downtime.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "4f3224d7-105d-581a-89e6-97a81026b373",
+      "id": "MIG-C01.02",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/migrate/tutorial-migrate-vmware#run-a-test-migration"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Replication and testing",
+      "text": "Migrate Generation 2 VMs to Trusted Launch, and sensitive workloads to confidential VMs where the security or sovereignty requirements ask for it.",
+      "description": "Trusted Launch adds Secure Boot and vTPM; confidential VMs protect data in use. Both can be chosen at migration.",
+      "waf": "Security",
+      "service": "VM",
+      "guid": "fcd1ba70-9775-5d1e-b6f9-6ab35e177b12",
+      "id": "MIG-C01.03",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/migrate/migrate-to-trusted-launch-virtual-machines-with-azure-migrate",
+      "graph": "resources | where type =~ 'microsoft.compute/virtualmachines' | project id, name, securityType=tostring(properties.securityProfile.securityType), compliant = tostring(properties.securityProfile.securityType) in~ ('TrustedLaunch','ConfidentialVM')"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Replication and testing",
+      "text": "Scale out replication (scale-out appliance, additional process servers) for large waves.",
+      "description": "One appliance replicates a limited number of VMs concurrently.",
+      "waf": "Performance",
+      "service": "Azure Migrate",
+      "guid": "a00da3dc-cf29-5b98-8b72-d11f91997788",
+      "id": "MIG-C01.04",
+      "severity": "Low",
+      "link": "https://learn.microsoft.com/azure/migrate/how-to-scale-out-for-migration"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Cutover",
+      "text": "Prepare a cutover runbook per wave with the downtime window, final replication, rollback plan, communications and named approvers.",
+      "description": "A rehearsed runbook keeps the downtime inside the agreed window.",
+      "waf": "Reliability",
+      "service": "Azure Migrate",
+      "guid": "3b6b6d68-3d82-5874-b90f-37cc5364de3d",
+      "id": "MIG-C02.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/migration/execution-cutover"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Cutover",
+      "text": "Update DNS, load balancers, firewall rules and certificates at cutover and verify every application end to end.",
+      "description": "Most post-cutover incidents are name-resolution and firewall changes that were missed.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "a4203a2b-8c18-51d7-8e52-75703b2f4fcc",
+      "id": "MIG-C02.02",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/migration/execution-cutover"
+    },
+    {
+      "category": "Migrate",
+      "subcategory": "Azure Local target",
+      "text": "For a Sovereign Private Cloud on Azure Local, migrate VMware and Hyper-V VMs with the Azure Local migration path of Azure Migrate and the Azure Local Migrate roles.",
+      "description": "Azure Local targets use their own project type, appliance and roles.",
+      "waf": "Operations",
+      "service": "Azure Local",
+      "guid": "12462222-d349-57c2-be79-3f4a07bb44ba",
+      "id": "MIG-C03.01",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/azure-local/migrate/migration-azure-migrate-overview"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Protect migrated VMs with Azure Backup from the day of cutover.",
+      "description": "Replication stops after migration; backup must take over immediately.",
+      "waf": "Reliability",
+      "service": "VM",
+      "guid": "a0ad5879-83be-5da7-a313-92de4c2df2d9",
+      "id": "MIG-D01.01",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/backup/backup-azure-vms-introduction",
+      "graph": "resources | where type =~ 'microsoft.compute/virtualmachines' | extend vmid=tolower(id) | join kind=leftouter (recoveryservicesresources | where type =~ 'microsoft.recoveryservices/vaults/backupfabrics/protectioncontainers/protecteditems' | extend vmid=tolower(tostring(properties.sourceResourceId)) | summarize protected=count() by vmid) on vmid | project id, name, compliant = isnotnull(protected) and protected > 0"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Install the Azure Monitor Agent with data collection rules on migrated VMs and remove legacy monitoring agents.",
+      "description": "The Azure Monitor Agent is the supported agent for VM logs, performance data and VM insights.",
+      "waf": "Operations",
+      "service": "VM",
+      "guid": "245de034-7067-5a7c-959c-5f1aca80a0b5",
+      "id": "MIG-D01.02",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/azure-monitor/agents/azure-monitor-agent-overview",
+      "graph": "resources | where type =~ 'microsoft.compute/virtualmachines' | extend vmid=tolower(id) | join kind=leftouter (resources | where type =~ 'microsoft.compute/virtualmachines/extensions' | where name in~ ('AzureMonitorWindowsAgent','AzureMonitorLinuxAgent') | extend vmid=tolower(tostring(split(id,'/extensions/')[0])) | summarize ama=count() by vmid) on vmid | project id, name, compliant = isnotnull(ama) and ama > 0"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Enable Defender for Servers on the subscriptions that receive migrated servers.",
+      "description": "Migrated servers need vulnerability assessment and endpoint protection like any other server.",
+      "waf": "Security",
+      "service": "VM",
+      "guid": "35431d4f-b8c5-58f9-a323-ecde900b026c",
+      "id": "MIG-D01.03",
+      "severity": "High",
+      "link": "https://learn.microsoft.com/azure/defender-for-cloud/defender-for-servers-overview",
+      "graph": "securityresources | where type =~ 'microsoft.security/pricings' and name =~ 'VirtualMachines' | project subscriptionId, tier=tostring(properties.pricingTier) | join kind=inner (resources | where type =~ 'microsoft.compute/virtualmachines' | summarize vms=count() by subscriptionId) on subscriptionId | project id = strcat('/subscriptions/', subscriptionId), name = subscriptionId, vms, compliant = tier =~ 'Standard'"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Apply Azure Hybrid Benefit to Windows Server (and SQL Server) VMs covered by Software Assurance or subscriptions.",
+      "description": "Azure Hybrid Benefit removes the Windows Server licence cost from eligible VMs.",
+      "waf": "Cost",
+      "service": "VM",
+      "guid": "e12bccf2-6dda-5af9-8131-b948ad7ce9d9",
+      "id": "MIG-D01.04",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/virtual-machines/windows/hybrid-use-benefit-licensing",
+      "graph": "resources | where type =~ 'microsoft.compute/virtualmachines' | where tostring(properties.storageProfile.osDisk.osType) =~ 'Windows' | project id, name, licenseType=tostring(properties.licenseType), compliant = tostring(properties.licenseType) in~ ('Windows_Server','Windows_Client')"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Right-size migrated VMs after two to four weeks of production use and buy reservations or a savings plan for the steady state.",
+      "description": "Real usage in Azure replaces the on-premises performance sample.",
+      "waf": "Cost",
+      "service": "Azure Migrate",
+      "guid": "075c0011-c3bc-52fc-9171-74828aa35c6d",
+      "id": "MIG-D01.05",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/advisor/advisor-cost-recommendations"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Decommission the source servers and remove replication, appliances and temporary migration resources after the hypercare period.",
+      "description": "Parallel running costs and stale replicas add cost and risk.",
+      "waf": "Cost",
+      "service": "Azure Migrate",
+      "guid": "e4b60349-491e-5dc2-97f8-fd4e0a92c28b",
+      "id": "MIG-D01.06",
+      "severity": "Medium",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/migration/evaluation-decommission"
+    },
+    {
+      "category": "Post-migration",
+      "subcategory": "Operate and optimize",
+      "text": "Update the CMDB, runbooks and disaster-recovery documentation for the migrated applications.",
+      "description": "Operations teams need current records to support the applications in Azure.",
+      "waf": "Operations",
+      "service": "Azure Migrate",
+      "guid": "5779586e-2c3b-5f83-9868-154594aa7df5",
+      "id": "MIG-D01.07",
+      "severity": "Low",
+      "link": "https://learn.microsoft.com/azure/cloud-adoption-framework/migration/evaluation-decommission"
+    }
+  ],
+  "categories": [
+    {
+      "name": "Plan and prepare"
+    },
+    {
+      "name": "Discover and assess"
+    },
+    {
+      "name": "Migrate"
+    },
+    {
+      "name": "Post-migration"
+    }
+  ],
+  "waf": [
+    {
+      "name": "Reliability"
+    },
+    {
+      "name": "Security"
+    },
+    {
+      "name": "Cost"
+    },
+    {
+      "name": "Operations"
+    },
+    {
+      "name": "Performance"
+    }
+  ],
+  "yesno": [
+    {
+      "name": "Yes"
+    },
+    {
+      "name": "No"
+    }
+  ],
+  "status": [
+    {
+      "name": "Not verified",
+      "description": "This check has not been looked at yet"
+    },
+    {
+      "name": "Open",
+      "description": "There is an action item associated to this check"
+    },
+    {
+      "name": "Fulfilled",
+      "description": "This check has been verified, and there are no further action items associated to it"
+    },
+    {
+      "name": "Not required",
+      "description": "Recommendation understood, but not needed by current requirements"
+    },
+    {
+      "name": "N/A",
+      "description": "Not applicable for current design"
+    }
+  ],
+  "severities": [
+    {
+      "name": "High"
+    },
+    {
+      "name": "Medium"
+    },
+    {
+      "name": "Low"
+    }
+  ],
+  "metadata": {
+    "name": "Azure Migrate (Azure Catalyst) Readiness Review",
+    "state": "Preview",
+    "waf": "all",
+    "timestamp": "December 8, 2026",
+    "source": "azgovviz-assessment plugin (bundled; not part of Azure/review-checklists)"
+  }
+}

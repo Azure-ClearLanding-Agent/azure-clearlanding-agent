@@ -8,7 +8,7 @@ merges `analysis/ai-insights.json` into the HTML report (and the report stays co
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 SCHEMA = "azgov-assess/ai-insights@1"
 
@@ -30,15 +30,21 @@ SCHEMA_DOC = {
                    "owner": "suggested team/role", "relatedFindings": ["ids"]}],
     }],
     "domainCommentary": {"<domain key>": "1-3 sentences interpreting the domain score"},
+    "layerCommentary": {"<layer key: sovereignty|ai_security|migration>":
+                        "markdown, 2-4 sentences: what the layer result means for this organisation and what to do "
+                        "first (reference control ids such as SOV-CL-01, AIS-03, MIG-PA-02)"},
+    "planSummary": "markdown, 2-4 sentences for the remediation project plan: sequencing, biggest cost drivers, "
+                   "decisions the customer must take first (optional)",
     "notes": "caveats / data limitations (optional)",
 }
 
 _SEVERITIES = {"critical", "high", "medium", "low"}
 _DOMAINS = {"identity", "resource_org", "governance", "security", "network", "management", "resiliency", "cost",
             "performance"}
+_LAYERS = {"sovereignty", "ai_security", "migration"}
 
 
-def template(findings: Dict[str, Any]) -> Dict[str, Any]:
+def template(findings: Dict[str, Any], layer_keys: Optional[List[str]] = None, plan: bool = False) -> Dict[str, Any]:
     failing = [f for f in findings.get("findings", []) if f.get("status") in ("fail", "warn")]
     failing.sort(key=lambda f: ({"critical": 0, "high": 1, "medium": 2, "low": 3}.get(f.get("severity"), 4), f["id"]))
     return {
@@ -54,10 +60,12 @@ def template(findings: Dict[str, Any]) -> Dict[str, Any]:
                     {"phase": "Later (90-180 days)", "items": []}],
         "domainCommentary": {d["key"]: "TODO" for d in findings.get("scores", {}).get("domains", [])
                              if d.get("score") is not None},
+        "layerCommentary": {k: "TODO" for k in layer_keys or [] if k in _LAYERS},
+        **({"planSummary": "TODO"} if plan else {}),
         "notes": "",
         "_instructions": "Replace every TODO, delete this key, save as analysis/ai-insights.json, then run "
                          "`azgov-assess report --run-dir <run>`. Every claim must be supported by findings.json, "
-                         "checklists/results.json or inventory.json.",
+                         "layers.json, remediation-plan.json, checklists/results.json or inventory.json.",
     }
 
 
@@ -84,26 +92,38 @@ def _ids(value: Any, where: str, known_ids: set, problems: List[str]) -> None:
         return
     for fid in value:
         if known_ids and fid not in known_ids:
-            problems.append(f"{where} references unknown finding id '{fid}'")
+            problems.append(f"{where} references unknown finding or layer control id '{fid}'")
 
 
-def validate(data: Dict[str, Any], findings: Dict[str, Any]) -> List[str]:
+def validate(data: Dict[str, Any], findings: Dict[str, Any], layer_keys: Optional[List[str]] = None,
+             control_ids: Optional[Iterable[str]] = None) -> List[str]:
     """Problems that would make the report wrong or unrenderable. Every element is type-checked, so a file that
-    validates also renders."""
+    validates also renders. `relatedFindings` may name findings and layer controls (`control_ids`)."""
     problems: List[str] = []
     if not isinstance(data, dict):
         return ["root must be a JSON object"]
-    known_ids = {f.get("id") for f in (findings or {}).get("findings", [])}
+    known_ids = {f.get("id") for f in (findings or {}).get("findings", [])} | set(control_ids or ())
     if data.get("schema") != SCHEMA:
         problems.append(f"schema must be '{SCHEMA}'")
     summary = data.get("executiveSummary")
     if not isinstance(summary, str) or len(summary.strip()) < 80 or "TODO" in summary:
         problems.append("executiveSummary must be a substantive markdown string (no TODO)")
-    for key in ("overallAssessment", "generatedBy", "notes"):
+    for key in ("overallAssessment", "generatedBy", "notes", "planSummary"):
         if data.get(key) is not None and not isinstance(data.get(key), str):
             problems.append(f"{key} must be a string")
-    if "TODO" in str(data.get("overallAssessment") or ""):
-        problems.append("overallAssessment still contains TODO")
+    for key in ("overallAssessment", "planSummary"):
+        if "TODO" in str(data.get(key) or ""):
+            problems.append(f"{key} still contains TODO")
+    layer_commentary = data.get("layerCommentary")
+    if layer_commentary is not None and not isinstance(layer_commentary, dict):
+        problems.append("layerCommentary must be an object keyed by layer")
+        layer_commentary = {}
+    for key, text in (layer_commentary or {}).items():
+        if key not in _LAYERS or (layer_keys is not None and key not in layer_keys):
+            problems.append(f"layerCommentary key '{key}' is not a layer of this run "
+                            f"({', '.join(layer_keys or []) or 'no layers'})")
+        elif not isinstance(text, str) or not text.strip() or "TODO" in text:
+            problems.append(f"layerCommentary.{key} must be a non-empty string without TODO")
     strengths = data.get("strengths")
     if strengths is not None and (not isinstance(strengths, list) or not all(_text(x) for x in strengths)):
         problems.append("strengths must be a list of non-empty strings")
@@ -178,7 +198,11 @@ def sanitize(data: Any) -> Any:
         return [x for x in value if isinstance(x, str)] if isinstance(value, list) else []
 
     out: Dict[str, Any] = {k: text(data.get(k)) for k in ("schema", "generatedBy", "executiveSummary",
-                                                          "overallAssessment", "notes") if data.get(k) is not None}
+                                                          "overallAssessment", "notes", "planSummary")
+                           if data.get(k) is not None}
+    lc = data.get("layerCommentary")
+    out["layerCommentary"] = {k: v for k, v in lc.items() if k in _LAYERS and isinstance(v, str) and v.strip()} \
+        if isinstance(lc, dict) else {}
     out["strengths"] = [text(x) for x in data.get("strengths") or [] if isinstance(x, (str, int, float))] \
         if isinstance(data.get("strengths"), list) else []
     risks = []

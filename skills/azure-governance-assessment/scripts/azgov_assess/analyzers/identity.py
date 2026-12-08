@@ -247,14 +247,18 @@ def identity_findings(ctx) -> List[Finding]:
     priv_groups = [r for r in priv if (r.get("ObjectType") or "").startswith("Group")]
     pim_rows = [r for r in rows if (r.get("RoleAssignmentPIMRelated") or "").lower() == "true"
                 or (r.get("RoleAssignmentPIMAssignmentType") or "") in ("Eligible", "Activated")]
+    # AzGovViz 6.7.4+ also collects eligible assignments for user accounts (ARM roleEligibilityScheduleInstances)
+    eligible = [r for r in ctx.t("PIMEligibility") if (r.get("Role") or "").lower() in PRIVILEGED_ROLE_NAMES]
 
     def _standing(rs: List[Dict[str, str]]) -> List[Dict[str, str]]:
         return [r for r in rs if (r.get("RoleAssignmentPIMRelated") or "").lower() != "true"]
 
     permanent, permanent_groups = _standing(priv_users), _standing(priv_groups)
-    if pim_rows:
+    if pim_rows or eligible:
         status = "warn" if permanent else "pass"
-        summary = (f"PIM is in use ({len({r.get('RoleAssignmentId') for r in pim_rows})} PIM-managed assignments)"
+        summary = (f"PIM is in use ({len({r.get('RoleAssignmentId') for r in pim_rows})} PIM-managed assignments"
+                   + (f", {len({r.get('PIMEligibilityId') or id(r) for r in eligible})} eligible Owner/User Access "
+                      "Administrator assignments" if eligible else "") + ")"
                    + (f" but {len(permanent)} privileged user assignments are still permanent." if permanent
                       else " and no privileged user assignment is permanent."))
     elif permanent:

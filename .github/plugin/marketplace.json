@@ -5,17 +5,26 @@
     "url": "https://github.com/kloba"
   },
   "metadata": {
-    "description": "Azure governance assessment plugin for GitHub Copilot CLI (AzGovViz + Azure review checklists).",
-    "version": "1.1.0"
+    "description": "Azure governance assessment plugin for GitHub Copilot CLI (AzGovViz + Azure review checklists + sovereignty, AI security and migration layers + remediation plan).",
+    "version": "2.0.0"
   },
   "plugins": [
     {
       "name": "azgovviz-assessment",
-      "description": "Run AzGovViz on a tenant, evaluate Azure/review-checklists with Resource Graph, and produce an AI-analysed governance assessment as a PDF report (plus an interactive HTML version).",
-      "version": "1.1.0",
+      "description": "Questionnaire-driven Azure governance assessment: AzGovViz, Azure/review-checklists with Resource Graph, sovereignty / AI security / migration layers, AI analysis, remediation plan with partner time and cost estimate - as Word documents, PDF and interactive HTML.",
+      "version": "2.0.0",
       "source": "./",
       "category": "cloud-governance",
-      "keywords": ["azure", "governance", "azgovviz", "landing-zone", "review-checklists"]
+      "keywords": [
+        "azure",
+        "governance",
+        "azgovviz",
+        "landing-zone",
+        "review-checklists",
+        "sovereignty",
+        "ai-security",
+        "azure-migrate"
+      ]
     }
   ]
 }

@@ -60,8 +60,19 @@ CATALOG: Dict[str, Dict[str, str]] = {
     "identity": {"path": "checklists/identity_checklist.en.json", "title": "Identity Review"},
     "multitenancy": {"path": "checklists/multitenancy_checklist.en.json", "title": "Multitenancy Review"},
     "resiliency": {"path": "checklists/resiliency_checklist.en.json", "title": "Resiliency Review"},
+    "azureopenai_sg": {"path": "checklists-ext/azureopenai_sg_checklist.en.json",
+                       "title": "Azure OpenAI (Well-Architected service guide)"},
+    "azuremachinelearning_sg": {"path": "checklists-ext/azuremachinelearning_sg_checklist.en.json",
+                                "title": "Azure Machine Learning (Well-Architected service guide)"},
+    "hci": {"path": "checklists/hci_checklist.en.json", "title": "Azure Local (Azure Stack HCI) Review"},
+    "datasecurity": {"path": "checklists/datasecurity_checklist.en.json", "title": "Data Security Review"},
+    # bundled with the plugin (skills/azure-governance-assessment/checklists/), same JSON schema as the repository
+    "azure_migrate": {"bundled": "azure_migrate_checklist.en.json",
+                      "title": "Azure Migrate (Azure Catalyst) Readiness Review"},
+    "dr_migrate": {"bundled": "dr_migrate_checklist.en.json", "title": "Dr Migrate Readiness Review"},
 }
 DEFAULT_SET = ["alz", "waf", "aprl"]
+BUNDLED_DIR = Path(__file__).resolve().parents[2] / "checklists"
 
 STATUSES = ["compliant", "partial", "non_compliant", "not_applicable", "no_data", "info", "error", "manual"]
 STATUS_LABEL = {
@@ -572,12 +583,15 @@ class ChecklistSource:
 
     def path_for(self, key: str) -> str:
         if key in CATALOG:
-            return CATALOG[key]["path"]
+            return CATALOG[key].get("path") or f"bundled/{CATALOG[key]['bundled']}"
         if key.endswith(".json"):
             return key
         return f"checklists/{key}_checklist.en.json"
 
     def load(self, key: str) -> Dict[str, Any]:
+        bundled = CATALOG.get(key, {}).get("bundled")
+        if bundled:  # versioned with the plugin, never downloaded
+            return json.loads((BUNDLED_DIR / bundled).read_text(encoding="utf-8-sig"))
         rel = self.path_for(key)
         if self.local:
             candidates = [self.local / rel, self.local / rel.replace("checklists/", "checklists-ext/")]
@@ -912,6 +926,7 @@ class ChecklistEvaluator:
             "name": meta.get("name") or key,
             "state": meta.get("state"),
             "timestamp": meta.get("timestamp"),
+            "bundled": bool(CATALOG.get(key, {}).get("bundled")),
             "file": self.source.path_for(key),
             "summary": summarize(items_out),
             "items": items_out,

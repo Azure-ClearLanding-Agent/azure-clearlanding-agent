@@ -6,15 +6,17 @@ tenant, why, and in which order to fix it.
 
 ## 1. Read in this order
 
-1. `analysis/brief.md` - facts, domain scores, failing findings with recommendations, checklist summaries and
-   the top failing checklist items.
+1. `analysis/brief.md` - facts, domain scores, failing findings with recommendations, checklist summaries,
+   the top failing checklist items, the questionnaire answers, the layers and the remediation plan totals.
 2. `analysis/findings.json` - `findings[].evidence` holds the rows behind each finding (scopes, principals,
    resources). Use them to quantify and to name scopes precisely.
-3. `analysis/checklists.assessed.json` - per checklist item: `status`, `counts`, `resources`, `domain`,
+3. `analysis/layers.json` - per layer: `groups` (e.g. sovereignty targets), `controls` (status, evidence, action,
+   related findings), ordered `actions` and layer-specific `extra` tables.
+4. `analysis/checklists.assessed.json` - per checklist item: `status`, `counts`, `resources`, `domain`,
    `assistedBy` (item answered with a platform finding).
-4. `inventory.json` - Resource Graph evidence (Defender plans, secure score, Advisor, storage/Key Vault posture,
-   NSG exposure, budgets, activity-log export, Service Health alerts).
-5. AzGovViz CSVs (`azgovviz/*.csv`, `;`-delimited) only for drill-downs.
+5. `inventory.json` - Resource Graph evidence (Defender plans, secure score, Advisor, storage/Key Vault posture,
+   NSG exposure, budgets, activity-log export, Service Health alerts, layer probes).
+6. AzGovViz CSVs (`azgovviz/*.csv`, `;`-delimited) only for drill-downs.
 
 If the brief has a **"Trend vs previous assessment"** section (the run was compared with `--baseline`), say in
 the executive summary which way the tenant is moving: the score change, the findings that improved and,
@@ -81,14 +83,22 @@ three-level hierarchy and a handful of policies), not a full enterprise landing 
     {"phase": "Later (90-180 days)", "items": []}
   ],
   "domainCommentary": {"identity": "1-3 sentences interpreting the score and what drives it."},
+  "layerCommentary": {
+    "sovereignty": "2-4 sentences: distance to the selected target(s), the decisions and controls that gate it (SOV-...).",
+    "ai_security": "2-4 sentences: the AI estate, the residual risks that matter, what to fix first (AIS-...).",
+    "migration": "2-4 sentences: readiness to migrate, blockers in the landing zone, tooling/data gaps (MIG-...)."
+  },
+  "planSummary": "2-4 sentences: how the plan sequences the work, the biggest cost drivers, decisions needed first.",
   "notes": "Data limitations worth stating (optional)."
 }
 ```
 
 Rules:
 
-- `relatedFindings` must use IDs that exist in `findings.json` (validation fails otherwise). Checklist
+- `relatedFindings` must use IDs that exist in `findings.json` or layer control IDs from `layers.json`
+  (e.g. `SOV-CL-08`, `AIS-03`, `MIG-B01`) - validation fails otherwise; the report links both. Checklist
   references go in the text (e.g. "ALZ B03.07").
+- `layerCommentary` keys must be layers of this run (see `analysis/layers.json`).
 - Severity scale: `critical` only for exploitable, tenant-wide exposure (e.g. guest Owner at root);
   otherwise high/medium/low consistent with the findings.
 - Executive summary structure: (1) posture + score + maturity in plain words; (2) the two or three risks that
@@ -100,7 +110,33 @@ Rules:
 - Length guide: executive summary 200-350 words, 4-8 key risks, 3-6 roadmap items per phase, 1-3 sentences per
   domain commentary. File size does not matter - do not spend effort trimming it; write it once, validate, render.
 
-## 5. Before rendering
+## 5. Layers and the remediation plan
+
+The brief lists the questionnaire answers, each layer (score per group, gaps with evidence, ordered actions)
+and the plan totals. Use them as follows:
+
+- **Regulations from the questionnaire** frame the executive summary: say which findings and layer gaps matter
+  for them (e.g. DORA: resilience and third-party control; NIS2: incident detection and access control; GDPR:
+  residency and access to personal data; EU AI Act: AI risk management). Never state or imply compliance.
+- **Sovereignty**: comment on the *selected* target(s) first. Separate decisions (boundary, approved regions, key
+  custody, operator access - often `manual`) from configuration gaps (policies, CMK, confidential SKUs). For Azure
+  Local, the workload-portability table shows which services have no local equivalent - name them.
+- **AI security**: lead with the exposure (public endpoints, key-based auth, missing Defender for AI, prompts
+  processed outside the boundary through Global deployments) and the risk-register rows whose *residual* risk is
+  Critical or High (OWASP LLM IDs, with the open AIS controls that would lower them). Content filters, Prompt
+  Shields and system prompts are `manual` - name them as decisions, not as gaps. Without AI resources, say so and
+  keep it to the guardrails for future adoption.
+- **Migration**: Azure Migrate is now called Azure Catalyst (November 2026); use the new name once, then either.
+  Readiness depends on the landing-zone findings first (`MIG-LZ-*`: identity, network, policy); then tooling
+  (Azure Migrate project, discovery, dependency analysis) and Dr Migrate inputs (`DRM-*`).
+- Controls with status `unknown` had no evidence (a probe failed or a source did not run) - mention it as a data
+  limitation, never as a gap or a pass. `manual` controls need a person to confirm; list the important ones as
+  decisions in the roadmap's "Now" phase.
+- **Plan**: the engine derives work packages and the estimate from the gaps; your roadmap phases decide when each
+  finding is planned (the plan follows them on `report`). In `planSummary` explain the sequence, the largest
+  work packages and what drives the cost; do not restate every number.
+
+## 6. Before rendering
 
 - `azgov-assess validate-insights --run-dir <run>` returns no errors.
 - Every number you quote appears in the evidence.

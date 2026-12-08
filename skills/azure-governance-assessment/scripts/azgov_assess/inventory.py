@@ -7,7 +7,7 @@ rest of the assessment continues (common causes: missing Reader on a scope, prev
 from __future__ import annotations
 
 import concurrent.futures as cf
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from . import util
 from .arg import ArgError, ResourceGraphClient
@@ -133,7 +133,9 @@ ARM_PROBES = {
 
 
 def collect(client: ResourceGraphClient, tenant_id: Optional[str], subscription_ids: List[str],
-            workers: int = 4, per_subscription_cap: int = 200) -> Dict[str, Any]:
+            workers: int = 4, per_subscription_cap: int = 200, extra_queries: Optional[Dict[str, str]] = None,
+            extra_arm: Optional[Dict[str, Tuple[str, str]]] = None) -> Dict[str, Any]:
+    """Base inventory plus the probes of the enabled layers (`extra_queries` KQL, `extra_arm` tenant-level GETs)."""
     started = util.utcnow()
     data: Dict[str, Any] = {"schema": "azgov-assess/inventory@1", "generatedAt": util.iso(started),
                             "scope": client.scope.describe(), "errors": {}}
@@ -148,8 +150,17 @@ def collect(client: ResourceGraphClient, tenant_id: Optional[str], subscription_
             data["errors"][name] = str(exc) if isinstance(exc, ArgError) else f"{type(exc).__name__}: {exc}"
             data[name] = None
 
+    queries = dict(QUERIES)
+    queries.update({k: v for k, v in (extra_queries or {}).items() if k not in QUERIES})
     with cf.ThreadPoolExecutor(max_workers=workers) as pool:
-        list(pool.map(lambda kv: probe(*kv), QUERIES.items()))
+        list(pool.map(lambda kv: probe(*kv), queries.items()))
+
+    for name, (path, version) in (extra_arm or {}).items():
+        try:
+            data[name] = client.arm_get(path.format(tenantId=tenant_id or ""), version)
+        except Exception as exc:
+            data[name] = None
+            data["errors"][name] = (str(exc) if isinstance(exc, ArgError) else f"{type(exc).__name__}: {exc}")[:300]
 
     # ARM probes (hierarchy settings + per-subscription budgets / activity-log diagnostic settings)
     if tenant_id:
