@@ -12,6 +12,23 @@ plan and a partner time and cost estimate. Read-only - it never changes Azure re
 **[Sample report (Word)](versions/v2/docs/sample-report.docx)** ·
 **[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)**
 
+## Requirements
+
+**GitHub Copilot plan.** ClearLanding agent runs in GitHub Copilot CLI, which is included in every Copilot plan.
+
+| Plan | Works | Recommended use |
+|---|---|---|
+| Copilot Free / Student | Yes | Try it out: auto model selection only, small AI credit allowance |
+| Copilot Pro | Yes | Individual trials |
+| Copilot Pro+ / Max | Yes | Consultants running regular assessments with premium models |
+| Copilot Business / Enterprise | Yes, if allowed by your admin | Partner teams. Your organization's Copilot policies must allow Copilot CLI, the models you use and this plugin marketplace |
+
+Not supported: GitHub Enterprise Server (Copilot is not available there).
+
+Each full assessment uses GitHub AI credits. For customer work, we recommend Copilot Pro+, Business or Enterprise.
+
+**Azure access.** Read-only access to the tenant you assess.
+
 ## Install
 
 ```bash
