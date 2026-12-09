@@ -30,8 +30,9 @@ class Run:
         self.data: Dict[str, Any] = util.read_json(self.path, {}) or {}
 
     @classmethod
-    def create(cls, root: Path, tenant: Dict[str, Any], options: Dict[str, Any]) -> "Run":
-        label = util.slug((tenant.get("defaultDomain") or "").split(".")[0] or tenant["tenantId"][:8], 24)
+    def create(cls, root: Path, tenant: Dict[str, Any], options: Dict[str, Any], label: Optional[str] = None) -> "Run":
+        label = util.slug(label or (tenant.get("defaultDomain") or "").split(".")[0] or (tenant.get("tenantId") or "")[:8],
+                          24)
         run_dir = root / f"{label}_{time.strftime('%Y%m%d-%H%M%S')}"
         run_dir.mkdir(parents=True, exist_ok=False)
         run = cls(run_dir)
@@ -386,8 +387,11 @@ def _stage_analysis(run: Run, baseline: Optional[str] = None) -> Dict[str, Any]:
                 f"{plan['currency']} {t['costWithContingency']:,} incl. contingency, {plan['durationWeeks']} weeks")
     else:
         (run.dir / "analysis" / "remediation-plan.json").unlink(missing_ok=True)
+    from .offline import coverage
+    cov = coverage(run.data, util.read_json(run.dir / "inventory.json", None), run.dir / "azgovviz",
+                   assessed_checklists, layer_results)
     util.write_text(run.dir / "analysis" / "brief.md",
-                    analysis.brief_markdown(result, layers=layer_results, plan=plan, intake=intake))
+                    analysis.brief_markdown(result, layers=layer_results, plan=plan, intake=intake, coverage=cov))
     ov = result["scores"]["overall"]
     counts = result["summary"]["failedBySeverity"]
     run.set_stage("analysis", "ok", overallScore=ov["score"], rating=ov["rating"]["name"],
@@ -539,6 +543,138 @@ def _print_summary(run: Run, result: Dict[str, Any], produced: Dict[str, Path], 
         "durationSec": round(seconds, 1),
         "nextStep": "Write analysis/ai-insights.json (see `azgov-assess insights-template`) then `azgov-assess report`.",
     }, indent=2))
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    """Assessment without access to the tenant: from an existing AzGovViz export (folder, .zip or HTML report), or from
+    a run folder someone else collected with `azgov-assess run`."""
+    from . import offline
+    started = time.time()
+    root = Path(args.output_dir or os.environ.get("AZGOV_OUTPUT_DIR", "azgov-assessments")).expanduser().resolve()
+    source = Path(args.path).expanduser()
+    collected = offline.find_run(source)
+    if collected is not None:
+        return _import_run(args, collected, root, started)
+    intake = _resolve_intake(args)
+    given = (args.tenant or "").strip()
+    try:
+        with offline.open_export(source) as export:
+            label = args.tenant_name or intake["organization"].get("name") or \
+                (given if given and not util.is_guid(given) else "") or export.mg[:8] or "azgovviz"
+            tenant: Dict[str, Any] = {"tenantId": given.lower() if util.is_guid(given) else ""}
+            if given and not util.is_guid(given):
+                tenant["defaultDomain"] = given
+            if args.tenant_name:
+                tenant["displayName"] = args.tenant_name
+            options = {k: v for k, v in vars(args).items() if k not in ("func",) and not callable(v)}
+            run = Run.create(root, tenant, options, label=f"{label}-azgovviz")
+            util.log(f"Assessment run folder: {run.dir}")
+            util.log(f"AzGovViz {export.version} export of management group {export.mg} "
+                     f"({export.date[:4]}-{export.date[4:6]}-{export.date[6:]}), {export.kind}"
+                     + (f"; {export.other_runs} older AzGovViz run(s) in the same place ignored" if export.other_runs
+                        else ""))
+            info = offline.copy_export(export, run.dir / "azgovviz")
+    except offline.ExportError as exc:
+        util.err(str(exc))
+        return 2
+    from .azgovviz import AzGovVizData
+    azgv = AzGovVizData(run.dir / "azgovviz")
+    if not azgv.available:
+        util.err("The export holds no AzGovViz hierarchy data (the base AzGovViz_<version>_<date>_<time>_<group>.csv, or "
+                 "the management-group tables of the HTML report) - nothing to analyse.")
+        run.set_stage("azgovviz", "failed", error="no hierarchy data in the export", **info)
+        return 2
+    found = offline.detect_tenant(azgv)
+    if found and tenant.get("tenantId") and found != tenant["tenantId"]:
+        util.warn(f"--tenant {tenant['tenantId']} differs from the tenant in the export ({found}); using the export's")
+    tenant["tenantId"] = found or tenant.get("tenantId") or ""
+    if not tenant["tenantId"]:
+        util.warn("The export does not show the tenant ID (AzGovViz did not start at the Tenant Root Group); pass "
+                  "--tenant <id> to show it in the documents")
+    run.data["tenant"] = tenant
+    run.data["mode"] = "offline"
+    run.data["source"] = info
+    when = (info.get("collectedAt") or "")[:10]
+    run.data["scope"] = {"description": f"Management group {export.mg} - AzGovViz export of {when or 'unknown date'}, "
+                                        "no tenant access",
+                         "managementGroups": [export.mg], "subscriptions": [], "tokenProvider": None}
+    run.save()
+    util.write_json(run.dir / "intake.json", intake)
+    run.set_stage("azgovviz", "imported", **info)
+    if info.get("rebuiltFromHtml"):
+        util.ok(f"Rebuilt {len(info['rebuiltFromHtml'])} AzGovViz tables from the HTML report")
+    return _offline_evidence_and_report(args, run, azgv, intake, started)
+
+
+def _offline_evidence_and_report(args: argparse.Namespace, run: Run, azgv: Any, intake: Dict[str, Any],
+                                 started: float) -> int:
+    from . import checklists as cl
+    from . import inventory, layers, offline
+    inv = offline.derive_inventory(azgv, run.tenant_id, list(layers.probes(intake["layers"])))
+    util.write_json(run.dir / "inventory.json", inv)
+    run.set_stage("inventory", "derived", source="AzGovViz export", probes=len(inv["derived"]),
+                  probeErrors=len(inv["errors"]), subscriptions=len(inv.get("subscriptions") or []))
+    util.ok(f"Inventory derived from the export: {len(inv['derived'])} probes answered, {len(inv['errors'])} need "
+            "tenant access")
+    keys = intake["checklists"]
+    if keys:
+        run.set_stage("checklists", "running", startedAt=util.iso(), checklists=keys)
+        source = cl.ChecklistSource(ref=args.checklists_ref, local_path=args.checklists_path)
+        source.resolve_commit()
+        evaluator = cl.OfflineEvaluator(source, inventory.load_type_counts(inv), run.data["scope"]["description"])
+        results = evaluator.evaluate(keys)
+        if results["checklists"]:
+            util.write_json(run.dir / "checklists" / "results.json", cl.strip_private(results))
+            summary = {c["key"]: c["summary"]["statusCounts"] for c in results["checklists"]}
+            run.set_stage("checklists", "offline", summary=summary, commit=source.commit)
+            for c in results["checklists"]:
+                sc = c["summary"]["statusCounts"]
+                util.ok(f"{c['title']}: {sc['needs_access']} need tenant access, {sc['not_applicable']} not applicable "
+                        f"(resource type absent), {sc['manual']} manual")
+        else:
+            run.set_stage("checklists", "failed", error="none of the requested checklists could be loaded",
+                          checklists=keys)
+            util.err("review-checklists: none of the requested checklists could be loaded (offline? use "
+                     "--checklists-path)")
+    else:
+        run.set_stage("checklists", "skipped")
+    result = stage_analysis(run, args.baseline)
+    produced = stage_report(run, open_browser=args.open)
+    _print_summary(run, result, produced, time.time() - started)
+    return 0
+
+
+def _import_run(args: argparse.Namespace, collected: Path, root: Path, started: float) -> int:
+    """A run folder (or a zip of one) collected elsewhere, e.g. by the customer with `azgov-assess run`: copy it, apply
+    this side's questionnaire answers (--intake / --layers / --formats) and write the analysis and documents."""
+    from . import offline
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    try:
+        tmp_dir = offline.copy_run(collected, root / f"imported_{stamp}")
+    except offline.ExportError as exc:
+        util.err(str(exc))
+        return 2
+    tenant = (util.read_json(tmp_dir / "run.json", {}) or {}).get("tenant") or {}
+    label = args.tenant_name or (tenant.get("defaultDomain") or "").split(".")[0] or (tenant.get("tenantId") or "")[:8]
+    run_dir = root / f"{util.slug(label or 'run', 24)}-imported_{stamp}"
+    tmp_dir.rename(run_dir)
+    run = Run(run_dir)
+    util.log(f"Imported the run folder {collected.name} as {run.dir}")
+    base = util.read_json(run.dir / "intake.json", None)
+    if args.intake or args.layers is not None or args.formats or args.checklists is not None or base is None:
+        before = _run_intake(run)["layers"] if base is not None else None
+        intake = _resolve_intake(args, base)
+        util.write_json(run.dir / "intake.json", intake)
+        missing = [k for k in intake["layers"] if before is not None and k not in before]
+        if missing:
+            util.warn(f"layers {', '.join(missing)} were not part of the collected run: their evidence was not "
+                      "collected, so they show as not assessed")
+    run.data["imported"] = {"from": collected.name, "at": util.iso()}
+    run.save()
+    result = stage_analysis(run, args.baseline)
+    produced = stage_report(run, open_browser=args.open)
+    _print_summary(run, result, produced, time.time() - started)
+    return 0
 
 
 def cmd_azgovviz(args: argparse.Namespace) -> int:
@@ -931,6 +1067,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-pdf", dest="pdf", action="store_false", help="Skip the PDF export")
     p.add_argument("--baseline", help="Previous run folder to compare against (trend section)")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("import", help="Assess without tenant access: analyse an existing AzGovViz export (output folder, "
+                                      ".zip or HTML report) or a run folder collected with `run`")
+    p.add_argument("path", help="AzGovViz output folder, a .zip of it, the AzGovViz HTML report, or a run folder / .zip "
+                                "of one")
+    p.add_argument("--tenant", "-t", type=_tenant_arg, help="Tenant ID or domain, when the export does not show it")
+    p.add_argument("--tenant-name", help="Tenant / organisation name for the documents and the run folder")
+    p.add_argument("--output-dir", "-o", help="Root folder for assessment runs (default: ./azgov-assessments)")
+    _add_checklist_args(p)
+    _add_intake_args(p)
+    p.add_argument("--open", action="store_true", help="Open the PDF (or Word / HTML) report when done")
+    p.add_argument("--no-pdf", dest="pdf", action="store_false", help="Skip the PDF export")
+    p.add_argument("--baseline", help="Previous run folder to compare against (trend section)")
+    p.set_defaults(func=cmd_import)
 
     p = sub.add_parser("azgovviz", help="Run only AzGovViz into a (new or existing) run folder")
     _add_scope_args(p)

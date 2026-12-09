@@ -129,6 +129,8 @@ section.block { margin: 0 0 44px; }
 .chip.pass .dot, .chip.compliant .dot { background: var(--good); }
 .chip.info .dot, .chip.no_data .dot, .chip.not_applicable .dot, .chip.manual .dot, .chip.not_assessed .dot { background: var(--neutral); }
 .chip.error .dot { background: var(--serious); }
+.chip.needs_access .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--neutral); }
+.notice { border-left: 4px solid var(--warning); background: var(--warning-wash); }
 
 /* ---------- severity tiles ---------- */
 .sev-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }

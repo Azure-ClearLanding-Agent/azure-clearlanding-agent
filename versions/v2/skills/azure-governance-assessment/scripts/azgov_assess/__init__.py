@@ -7,5 +7,5 @@ plan -> Word, PDF and self-contained HTML documents.
 Only the Python standard library is used so the engine runs anywhere Python 3.9+ is available.
 """
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 TOOL_NAME = "azgovviz-assessment"

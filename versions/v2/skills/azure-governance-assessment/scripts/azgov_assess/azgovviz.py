@@ -238,6 +238,10 @@ class AzGovVizData:
         self.dir = out_dir
         self.files = locate_outputs(out_dir)
         self._cache: Dict[str, List[Dict[str, str]]] = {}
+        # tables an import rebuilt from the HTML report could not provide: unknown, where a missing CSV of a real
+        # AzGovViz run means "none found" (AzGovViz skips empty CSV files)
+        extras = util.read_json(out_dir / "azgovviz-html.json", {}) or {}
+        self.unavailable = set(extras.get("unavailable") or [])
 
     @property
     def available(self) -> bool:
@@ -245,6 +249,10 @@ class AzGovVizData:
 
     def has(self, suffix: str) -> bool:
         return suffix in self.files
+
+    def known(self, suffix: str) -> bool:
+        """Whether this output can answer for that table (present, or absent because AzGovViz found nothing)."""
+        return suffix not in self.unavailable
 
     def table(self, suffix: str) -> List[Dict[str, str]]:
         if suffix not in self._cache:

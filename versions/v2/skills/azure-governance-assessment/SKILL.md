@@ -1,6 +1,6 @@
 ---
 name: azure-governance-assessment
-description: Run a complete Azure governance assessment of a Microsoft Entra tenant - starts with a short questionnaire (regulations, sovereignty target, output formats, checklists), executes AzGovViz (Azure Governance Visualizer), evaluates the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AI Landing Zone, Azure Migrate, Dr Migrate) with Azure Resource Graph, adds sovereignty (Sovereign Public Cloud, confidential computing, Azure Local), AI security and migration readiness layers, writes an AI analysis and delivers Word documents (assessment report, remediation project plan with partner time and cost estimate, questionnaire) plus PDF and HTML. Use when the user asks to assess, audit or review Azure governance, landing zones, sovereignty, AI security, migration readiness, Azure Policy, RBAC/privileged access, Defender for Cloud coverage, or to "run AzGovViz" on a tenant.
+description: Run a complete Azure governance assessment of a Microsoft Entra tenant - starts with a short questionnaire (regulations, sovereignty target, output formats, checklists), executes AzGovViz (Azure Governance Visualizer), evaluates the Azure/review-checklists (Azure Landing Zone, Well-Architected, APRL, AI Landing Zone, Azure Migrate, Dr Migrate) with Azure Resource Graph, adds sovereignty (Sovereign Public Cloud, confidential computing, Azure Local), AI security and migration readiness layers, writes an AI analysis and delivers Word documents (assessment report, remediation project plan with partner time and cost estimate, questionnaire) plus PDF and HTML. Without access to the tenant it assesses an existing AzGovViz export (output folder, zip or the HTML report alone). Use when the user asks to assess, audit or review Azure governance, landing zones, sovereignty, AI security, migration readiness, Azure Policy, RBAC/privileged access, Defender for Cloud coverage, or to "run AzGovViz" on a tenant.
 ---
 
 # Azure governance assessment (AzGovViz + Azure review checklists + layers)
@@ -36,6 +36,7 @@ absolute paths before running commands, and run the commands from the user's wor
 - Never print, log or store access tokens. Do not `cat` credential files.
 - Outputs contain sensitive tenant data (identities, resource IDs). Keep them local; do not upload them
   anywhere. Offer `--scrub-pii` when the user is sensitive about user names in role assignments.
+- AzGovViz exports and run folders a customer shares are tenant data too: same handling.
 - Do not invent facts. Every statement in the AI analysis must trace back to `analysis/findings.json`,
   `analysis/layers.json`, `analysis/remediation-plan.json`, `analysis/checklists.assessed.json`, `inventory.json`
   or the AzGovViz CSVs.
@@ -74,6 +75,9 @@ If the user prefers to fill it in offline (e.g. to send it to the customer), wri
 `scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx`.
 
 ### Step 2 - Pick the tenant and scope
+
+No access to the tenant (only an AzGovViz report, or a run folder the customer collected)? Skip Steps 2-4 and
+follow "No access to the tenant" below.
 
 If the user did not give a tenant ID, list what is available and ask which one to assess:
 
@@ -166,6 +170,31 @@ Offer to open them (`open <file>` on macOS, `start <file>` on Windows, `xdg-open
 drill into any area. If no PDF was produced (no Edge/Chrome/Chromium on the machine), say so; the Word and
 HTML documents are complete.
 
+## No access to the tenant (AzGovViz export)
+
+When the user (often a partner) has the customer's AzGovViz output but no credentials, assess the export. Nothing is
+sent to Azure and nobody signs in:
+
+```bash
+scripts/azgov-assess import <AzGovViz output folder | zip of it | AzGovViz_<version>_<date>_<time>_<mg>.html> \
+  --intake intake.json [--tenant-name "Contoso"] [--tenant <tenant-id>]
+```
+
+- Best input: the whole AzGovViz output folder (the CSV files next to the HTML report; the newest AzGovViz run in a
+  folder is used). From the HTML report alone the engine rebuilds role and policy assignments, subscriptions,
+  Defender plans, network, storage and model deployments from the tables the report embeds; a per-resource list,
+  policy exemptions and classic administrators are not in the report.
+- The engine derives the inventory from the AzGovViz tables, loads the review checklists without running their
+  queries (items for resource types absent from the export are not applicable, the others "need tenant access"),
+  evaluates the layers and writes the documents, labelled as an AzGovViz-only assessment with an **Evidence
+  coverage** section (what each area could be assessed from, what needs tenant access, how to complete it).
+- A run folder (or a zip of one) that the customer collected with `azgov-assess run` is imported as it is, with
+  this side's questionnaire answers: `scripts/azgov-assess import <run.zip> --intake intake.json`. This is the way
+  to a complete assessment when the partner has no access.
+- Then do Step 5 and Step 6. In the AI analysis follow the brief's "Evidence coverage" section: write about what
+  the export shows, name the areas it does not cover as not assessed (never as gaps, never as compliant), call the
+  scores indicative and recommend how to complete the assessment.
+
 ## Re-running pieces
 
 | Need | Command |
@@ -179,6 +208,8 @@ HTML documents are complete.
 | Compare with an earlier assessment of the same tenant | `scripts/azgov-assess report --run-dir <run> --baseline <older run>` (or `run ... --baseline <older run>`) |
 | Use an offline AzGovViz / checklist clone | `--azgovviz-path <dir>` / `--checklists-path <dir>` |
 | Blank questionnaire for a customer | `scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx` |
+| Assess an AzGovViz export without tenant access | `scripts/azgov-assess import <folder, zip or AzGovViz html> --intake intake.json` |
+| Documents from a run folder the customer collected | `scripts/azgov-assess import <run folder or zip> --intake intake.json` |
 
 Switching on a layer that was not part of the run (`report --intake`) shows its requirements as "no evidence":
 its Resource Graph evidence is collected by `run`, so start a new run for it.
@@ -197,6 +228,8 @@ its Resource Graph evidence is collected by `run`, so start a new run for it.
 | Checklist download fails (proxy) | Clone github.com/Azure/review-checklists and pass `--checklists-path` (the migration checklists ship with the plugin). |
 | Very large tenant (>500 subscriptions) | Add `--quick` and `--azgovviz-args '{"LargeTenant": true}'`. |
 | Word shows "update the fields in this document?" | Answer Yes: it fills in the contents page and page numbers. |
+| `import`: no AzGovViz output found | Point at the folder that holds the `AzGovViz_<version>_<date>_<time>_<mg>*.csv` files, a zip of it or the AzGovViz HTML report (not the `DefinitionInsights` HTML). |
+| `import`: the documents show the tenant ID, not its name | AzGovViz exports do not carry the tenant's name: pass `--tenant-name`, or the questionnaire's organisation name is used. |
 
 ## Files in a run folder
 

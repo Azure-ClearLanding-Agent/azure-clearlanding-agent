@@ -29,6 +29,7 @@ CL_STATUS = [
     ("no_data", "No matching resources", "var(--rule-strong)"),
     ("error", "Query error", "var(--warning)"),
     ("manual", "Manual review", "var(--panel-2)"),
+    ("needs_access", "Needs tenant access", "var(--neutral-wash)"),
 ]
 CL_LABEL = {k: v for k, v, _ in CL_STATUS}
 LAYER_STATUS = [
@@ -325,11 +326,17 @@ class Report:
         self.intake = for_run(run_dir, self.run)
         self.intake_answered = (run_dir / "intake.json").exists()
         self.plan = util.read_json(run_dir / "analysis" / "remediation-plan.json", None)
+        from .offline import coverage
+        # AzGovViz-only run (import of an AzGovViz export): what the evidence covers; None with tenant access
+        self.coverage = coverage(self.run, self.inv, run_dir / "azgovviz", self.cl, self.layers)
 
     # -- helpers --
     @property
     def tenant_name(self) -> str:
-        return self.tenant.get("displayName") or self.tenant.get("defaultDomain") or self.tenant.get("tenantId") or "Tenant"
+        # an AzGovViz export does not carry the tenant's name: the questionnaire's organisation comes before the ID
+        return (self.tenant.get("displayName") or self.tenant.get("defaultDomain")
+                or (self.intake["organization"].get("name") if self.coverage else None)
+                or self.tenant.get("tenantId") or "Tenant")
 
     @property
     def assessed_at(self):
@@ -354,9 +361,11 @@ class Report:
         clsrc = ((src.get("checklists") or {}).get("source") or {})
         commit = (clsrc.get("commit") or "")[:7]
         sources = []
-        if azv.get("available"):
+        if self.coverage:
+            sources.append(f"AzGovViz {esc(azv.get('version') or '')} export · no tenant access")
+        elif azv.get("available"):
             sources.append(f"AzGovViz {esc(azv.get('version') or '')}")
-        if (src.get("inventory") or {}).get("available"):
+        if (src.get("inventory") or {}).get("available") and not self.coverage:
             sources.append("Resource Graph")
         if (src.get("checklists") or {}).get("available"):
             sources.append("review-checklists" + (f" @{esc(commit)}" if commit else ""))
@@ -372,7 +381,8 @@ class Report:
             ("Role assignments", facts.get("roleAssignments"),
              f"{facts.get('roleAssignmentsOwner', 0)} Owner" if facts.get("roleAssignments") is not None else "needs AzGovViz"),
             ("Checklist items tested", evaluated if facts.get("checklistQueries") else None,
-             f"{facts.get('checklistQueries')} Resource Graph queries" if facts.get("checklistQueries") else "checklists not run"),
+             f"{facts.get('checklistQueries')} Resource Graph queries" if facts.get("checklistQueries") else
+             ("queries need tenant access" if self.coverage else "checklists not run")),
         ]
         foot = "".join(f'<div class="stat"><div class="label">{esc(l)}</div><div class="value">{fmt_int(v)}</div>'
                        f'<div class="hint">{esc(h)}</div></div>' for l, v, h in stats)
@@ -390,6 +400,7 @@ class Report:
     <div class="plate-score">
       <div class="label">Governance maturity score</div>
       <div class="hero-num">{fmt_score(ov.get('score'))}<small>/ 100</small></div>
+      {'<div class="small ink2"><b>Indicative</b> - from the evidence in the AzGovViz export only</div>' if self.coverage else ''}
       <div class="hero-level">{esc(rating.get('name', 'Not assessed'))}<span class="lvl">LEVEL {esc(rating.get('level') or '–')} OF 5</span></div>
       <div class="ink2 small">{esc(rating.get('description', ''))}</div>
       {self.trend_line()}
@@ -477,9 +488,15 @@ class Report:
                     f'<div style="height:12px"></div>{verdict}<div class="prose">{md(self.ai["executiveSummary"])}</div></div>')
         else:
             body = f'<div class="card pad"><div class="prose">{md(self.generated_summary())}</div></div>'
+        notice = ""
+        if self.coverage:
+            from .offline import coverage_sentence
+            notice = (f'<div class="card pad notice" style="margin-bottom:16px"><b>AzGovViz-only assessment.</b> '
+                      f'{esc(coverage_sentence(self.coverage))} <a href="#coverage">See Evidence coverage.</a></div>')
         return f"""
 <section class="block" id="summary">
   <div class="section-head"><div><h2>Executive summary</h2></div></div>
+  {notice}
   {self.plate()}
   <div class="sev-tiles">{tiles_html}</div>
   <div style="height:16px"></div>
@@ -1119,9 +1136,12 @@ class Report:
         links.append(f'<a href="{esc(self.base)}/inventory.json">inventory.json</a>')
         inv_err = (src.get("inventory") or {}).get("errors") or {}
         limitations = []
-        if not azv.get("available"):
+        if self.coverage:
+            limitations.append("No access to the tenant: the evidence is the AzGovViz export only. Areas and checks it "
+                               "does not cover are listed under Evidence coverage and are not scored.")
+        elif not azv.get("available"):
             limitations.append("AzGovViz did not run or produced no output; platform findings rely on Resource Graph only.")
-        if inv_err:
+        if inv_err and not self.coverage:
             limitations.append("Some Resource Graph / ARM probes were unavailable: " + ", ".join(sorted(inv_err)) + ".")
         for e in self.f.get("analyzerErrors") or []:
             limitations.append(f"Analyzer {e['analyzer']} failed: {e['error']}")
@@ -1131,18 +1151,34 @@ class Report:
             limitations.append("AI analysis notes: " + self.ai["notes"].strip())
         if not cls.get("available"):
             limitations.append("The Azure review checklists were not evaluated (skipped or could not be downloaded).")
-        limitations.append("Checklist queries return what the signed-in identity can read; items without a query need human review.")
+        limitations.append("AzGovViz shows what the identity that ran it could read; items without a query need human review."
+                           if self.coverage else
+                           "Checklist queries return what the signed-in identity can read; items without a query need human review.")
         lim = "".join(f"<li>{esc(l)}</li>" for l in limitations)
         steps = []
-        if azv.get("available"):
+        if self.coverage:
+            imp = self.coverage.get("source") or {}
+            steps.append(f"<li><b>AzGovViz</b> {esc(azv.get('version') or '')} output collected on "
+                         f"{esc((imp.get('collectedAt') or '')[:10] or 'an unknown date')} was imported "
+                         f"({esc({'html': 'HTML report only', 'zip': 'zip of the output folder', 'folder': 'output folder'}.get(imp.get('format'), 'export'))}"
+                         f"{'; ' + str(len(imp.get('rebuiltFromHtml') or [])) + ' tables rebuilt from the report' if imp.get('rebuiltFromHtml') else ''}). "
+                         "No Azure calls were made.</li>")
+            steps.append("<li><b>Inventory</b> was derived from the AzGovViz tables wherever AzGovViz holds the same data "
+                         "as the Resource Graph probes; the rest is listed under Evidence coverage.</li>")
+        elif azv.get("available"):
             took = f" in {util.human_duration(stage.get('durationSec') or 0)}" if stage.get("durationSec") else ""
             steps.append(f"<li><b>AzGovViz</b> {esc(azv.get('version') or '')} collected the management group hierarchy, "
                          f"Azure Policy, RBAC, Defender for Cloud, network and resource data read-only{took}.</li>")
-        if (src.get("inventory") or {}).get("available"):
+        if (src.get("inventory") or {}).get("available") and not self.coverage:
             steps.append("<li><b>Azure Resource Graph</b> provided inventory, Defender for Cloud, Advisor, policy-state and "
                          "configuration evidence.</li>")
         corrections = cls.get("corrections") or []
-        if cls.get("available"):
+        if cls.get("available") and self.coverage:
+            keys = ", ".join(c.get("key", "").upper() for c in (self.cl or {}).get("checklists", []))
+            steps.append(f"<li><b>Azure review checklists</b> ({esc(keys)}) were loaded but their Resource Graph queries "
+                         "were not run: items for resource types absent from the export are not applicable, the others "
+                         "need tenant access; platform findings answer some manual items.</li>")
+        elif cls.get("available"):
             keys = ", ".join(c.get("key", "").upper() for c in (self.cl or {}).get("checklists", []))
             commit = f" from commit <code>{esc((clsrc.get('commit') or '')[:7])}</code>" if clsrc.get("commit") else ""
             fixed = (f" {len(corrections)} upstream {'query that does' if len(corrections) == 1 else 'queries that do'} "
@@ -1177,13 +1213,45 @@ class Report:
         <dt>Run folder</dt><dd class="mono">{esc(self.dir.name)}</dd>
         <dt>Generated</dt><dd>{esc(self.f.get('generatedAt'))}</dd>
         <dt>Tool</dt><dd>{esc(TOOL_NAME)} {esc(__version__)} (GitHub Copilot CLI plugin)</dd>
-        <dt>Signed-in identity</dt><dd>{esc(((stage.get('prepare') or {}).get('account')) or '–')}</dd>
+        <dt>Signed-in identity</dt><dd>{esc(((stage.get('prepare') or {}).get('account')) or ('none - AzGovViz export imported' if self.coverage else '–'))}</dd>
         <dt>Token source</dt><dd>{esc((self.f.get('scope') or {}).get('tokenProvider') or '–')}</dd>
         <dt>Raw data</dt><dd>{' · '.join(links)}</dd>
       </dl>
       <h3 style="margin-top:18px">Limitations</h3><ul class="small" style="margin:8px 0 0">{lim}</ul></div>
-  </div>{corr_card}
+  </div>{self.coverage_card()}{corr_card}
 </section>"""
+
+    def coverage_card(self) -> str:
+        """AzGovViz-only runs: what the export covers, what needs tenant access, how to complete the assessment."""
+        cov = self.coverage
+        if not cov:
+            return ""
+        label = {"assessed": ("pass", "Covered"), "partial": ("partial", "Partly covered"),
+                 "not_assessed": ("not_assessed", "Not covered")}
+        rows = "".join(
+            f'<tr><td>{esc(a["area"])}</td><td style="white-space:nowrap">{chip(*label[a["status"]])}</td>'
+            f'<td class="small">{esc(", ".join(a["evidence"]) or "–")}</td>'
+            f'<td class="small">{esc("; ".join(a["missing"]) or "–")}</td></tr>' for a in cov["areas"])
+        cl = cov.get("checklists") or {}
+        extra = []
+        if cl.get("items"):
+            extra.append(f"Review checklists: {fmt_int(cl.get('needsAccess'))} of {fmt_int(cl.get('items'))} items need "
+                         f"tenant access, {fmt_int(cl.get('notApplicable'))} are not applicable (resource type absent), "
+                         f"{fmt_int(cl.get('manual'))} need manual review"
+                         + (f" ({fmt_int(cl.get('assistedByFindings'))} answered by platform findings)."
+                            if cl.get("assistedByFindings") else "."))
+        for l in cov.get("layers") or []:
+            if l["unknown"]:
+                extra.append(f"{l['title']}: {l['unknown']} of {l['controls']} requirements have no evidence in the export.")
+        steps = "".join(f"<li>{esc(t)}</li>" for t in cov.get("toComplete") or [])
+        return f"""
+  <div class="card pad" id="coverage" style="margin-top:16px"><h3>Evidence coverage</h3>
+    <p class="small ink2" style="margin:6px 0 10px">This assessment had no access to the tenant. What each area could be
+    assessed from, and what needs tenant access:</p>
+    <div class="tbl-wrap"><table class="data"><thead><tr><th>Area</th><th>Coverage</th><th>From the AzGovViz export</th>
+    <th>Needs tenant access</th></tr></thead><tbody>{rows}</tbody></table></div>
+    {"".join(f'<p class="small" style="margin:8px 0 0">{esc(x)}</p>' for x in extra)}
+    <h3 style="margin-top:14px">To complete the assessment</h3><ol class="small" style="margin:6px 0 0">{steps}</ol></div>"""
 
     # -- page --
     # -- print / PDF --
@@ -1196,9 +1264,11 @@ class Report:
         azv = src.get("azgovviz") or {}
         clsrc = (src.get("checklists") or {}).get("source") or {}
         evidence = []
-        if azv.get("available"):
+        if self.coverage:
+            evidence.append(f"AzGovViz {azv.get('version') or ''} export (no tenant access)")
+        elif azv.get("available"):
             evidence.append(f"AzGovViz {azv.get('version') or ''}".strip())
-        if (src.get("inventory") or {}).get("available"):
+        if (src.get("inventory") or {}).get("available") and not self.coverage:
             evidence.append("Azure Resource Graph")
         if (src.get("checklists") or {}).get("available"):
             evidence.append("Azure review checklists" + (f" @{clsrc.get('commit', '')[:7]}" if clsrc.get("commit") else ""))
@@ -1246,8 +1316,11 @@ class Report:
     <div class="pc-stats">{stats_html}</div>
   </div>
   <div class="pc-foot">
-    <div><b>Read-only assessment.</b> Evidence was collected with read permissions only; verify findings before acting.
-      Not an official Microsoft attestation.</div>
+    {'<div><b>AzGovViz-only assessment.</b> Assessed from an AzGovViz export without access to the tenant: scores '
+     'cover that evidence only (see Evidence coverage). Verify findings before acting. Not an official Microsoft '
+     'attestation.</div>' if self.coverage else
+     '<div><b>Read-only assessment.</b> Evidence was collected with read permissions only; verify findings before '
+     'acting. Not an official Microsoft attestation.</div>'}
     <div><b>Confidential.</b> Contains tenant configuration data (identities, scopes, resource names).</div>
     <div>Prepared with the {esc(TOOL_NAME)} {esc(__version__)} plugin for GitHub Copilot CLI.</div>
   </div>

@@ -25,12 +25,13 @@ CHIP = {  # (fill, text) - text colour chosen for contrast on the fill
     "gap": ("C62828", "FFFFFF"), "partial": ("F6B26B", "1F2937"), "met": ("2E7D32", "FFFFFF"),
     "unknown": ("E5E7EB", "374151"), "manual": ("DCE7F5", "1F2937"), "not_applicable": ("F3F4F6", "4B5563"),
     "non_compliant": ("C62828", "FFFFFF"), "compliant": ("2E7D32", "FFFFFF"), "no_data": ("F3F4F6", "4B5563"),
-    "error": ("F6B26B", "1F2937"),
+    "error": ("F6B26B", "1F2937"), "needs_access": ("FFFFFF", "4B5563"),
 }
 STATUS_TEXT = {"fail": "Fail", "warn": "Warning", "pass": "Pass", "info": "Info", "not_assessed": "Not assessed",
                "gap": "Gap", "partial": "Partially met", "met": "Met", "unknown": "No evidence",
                "manual": "Manual review", "not_applicable": "Not applicable", "non_compliant": "Non-compliant",
-               "compliant": "Compliant", "no_data": "No resources", "error": "Query error"}
+               "compliant": "Compliant", "no_data": "No resources", "error": "Query error",
+               "needs_access": "Needs tenant access"}
 PHASE_FILL = {"now": "C62828", "next": "E8833A", "later": "2A78D6"}
 PHASE_TEXT = {"now": "Now", "next": "Next", "later": "Later"}
 
@@ -112,9 +113,11 @@ def _document(rep: Any, title: str) -> Document:
 def _cover_lines(rep: Any) -> List[Tuple[str, str]]:
     src = rep.f.get("sources") or {}
     evidence = []
-    if (src.get("azgovviz") or {}).get("available"):
+    if rep.coverage:
+        evidence.append(f"AzGovViz {(src.get('azgovviz') or {}).get('version') or ''} export, no tenant access")
+    elif (src.get("azgovviz") or {}).get("available"):
         evidence.append(f"AzGovViz {(src.get('azgovviz') or {}).get('version') or ''}".strip())
-    if (src.get("inventory") or {}).get("available"):
+    if (src.get("inventory") or {}).get("available") and not rep.coverage:
         evidence.append("Azure Resource Graph")
     if (src.get("checklists") or {}).get("available"):
         evidence.append("Azure review checklists")
@@ -139,8 +142,11 @@ def build_report(rep: Any) -> Document:
     doc.cover("Azure Governance Assessment", rep.tenant_name, _cover_lines(rep),
               badge=(f"{fmt_score(ov.get('score'))} / 100", f"{rating.get('name', 'Not assessed')} · level "
                      f"{rating.get('level') or '–'} of 5", score_fill(ov.get("score"))),
-              note="Read-only assessment: evidence was collected with read permissions only; verify findings before "
-                   "acting. Not an official Microsoft attestation. Confidential - contains tenant configuration data.")
+              note=("Assessed from an AzGovViz export without access to the tenant: scores cover that evidence only "
+                    "(see Evidence coverage). " if rep.coverage else
+                    "Read-only assessment: evidence was collected with read permissions only. ")
+                   + "Verify findings before acting. Not an official Microsoft attestation. Confidential - contains "
+                     "tenant configuration data.")
     doc.toc()
     _report_summary(doc, rep)
     _report_scope(doc, rep)
@@ -160,6 +166,10 @@ def build_report(rep: Any) -> Document:
 
 def _report_summary(doc: Document, rep: Any) -> None:
     doc.heading("Executive summary", 1)
+    if rep.coverage:
+        from .offline import coverage_sentence
+        doc.callout(coverage_sentence(rep.coverage) + " Evidence coverage (under Method and sources) lists what is "
+                    "missing and how to complete the assessment.", kind="warning", title="AzGovViz-only assessment")
     ov = rep.scores.get("overall") or {}
     gaps = Counter(x["severity"] for x in rep.findings if x["status"] in ("fail", "warn"))
     passes = sum(1 for x in rep.findings if x["status"] == "pass")
@@ -552,15 +562,26 @@ def _report_method(doc: Document, rep: Any) -> None:
     src = rep.f.get("sources") or {}
     azv = src.get("azgovviz") or {}
     steps = []
-    if azv.get("available"):
+    cov = rep.coverage
+    if cov:
+        imp = cov.get("source") or {}
+        steps.append(f"The output of AzGovViz {azv.get('version') or ''}, collected on "
+                     f"{(imp.get('collectedAt') or '')[:10] or 'an unknown date'}, was imported ("
+                     + {"html": "HTML report only", "zip": "zip of the output folder",
+                        "folder": "output folder"}.get(imp.get("format"), "export")
+                     + "). No Azure calls were made; the inventory was derived from the AzGovViz tables.")
+    elif azv.get("available"):
         steps.append(f"AzGovViz {azv.get('version') or ''} collected the management-group hierarchy, Azure Policy, RBAC, "
                      "Defender for Cloud, network and resource data read-only.")
-    if (src.get("inventory") or {}).get("available"):
+    if (src.get("inventory") or {}).get("available") and not cov:
         steps.append("Azure Resource Graph provided inventory, Defender for Cloud, Advisor, policy-state and configuration "
                      "evidence, plus the evidence of the sovereignty, AI security and migration layers.")
     if (src.get("checklists") or {}).get("available"):
         keys = ", ".join(c.get("key", "").upper() for c in (rep.cl or {}).get("checklists", []))
-        steps.append(f"Azure review checklists ({keys}) were evaluated with their Resource Graph queries; the plugin's "
+        steps.append(f"Azure review checklists ({keys}) were loaded without running their Resource Graph queries (no "
+                     "tenant access): items for resource types absent from the export are not applicable, the others "
+                     "need tenant access." if cov else
+                     f"Azure review checklists ({keys}) were evaluated with their Resource Graph queries; the plugin's "
                      "Azure Migrate and Dr Migrate checklists use the same format.")
     steps += ["Findings are scored by severity (high 3, medium 2, low 1; warnings earn half credit). Design-area scores "
               "blend tenant checks (60%) and checklist results (40%); the overall score is the mean of assessed design "
@@ -572,24 +593,58 @@ def _report_method(doc: Document, rep: Any) -> None:
     doc.bullets(steps, numbered=True)
     limitations = []
     inv_err = (src.get("inventory") or {}).get("errors") or {}
-    if not azv.get("available"):
+    if cov:
+        limitations.append("No access to the tenant: the evidence is the AzGovViz export only. Areas and checks it does "
+                           "not cover are listed under Evidence coverage and are not scored.")
+    elif not azv.get("available"):
         limitations.append("AzGovViz did not run or produced no output; platform findings rely on Resource Graph only.")
-    if inv_err:
+    if inv_err and not cov:
         limitations.append("Some Resource Graph / ARM probes were unavailable: " + ", ".join(sorted(inv_err)) + ".")
     if rep.ai_problems:
         limitations.append("The AI insights file has validation warnings: " + "; ".join(rep.ai_problems[:5]))
     if rep.ai and (rep.ai.get("notes") or "").strip():
         limitations.append("AI analysis notes: " + rep.ai["notes"].strip())
-    limitations.append("Resource Graph and checklist queries return what the signed-in identity can read; items "
+    limitations.append("AzGovViz shows what the identity that ran it could read; items without a query need human "
+                       "review." if cov else
+                       "Resource Graph and checklist queries return what the signed-in identity can read; items "
                        "without a query need human review.")
     doc.heading("Limitations", 2)
     doc.bullets(limitations)
+    if cov:
+        _report_coverage(doc, cov)
     doc.heading("Run details", 2)
     stage = azv.get("stage") or {}
     doc.kv([("Run folder", rep.dir.name), ("Generated", rep.f.get("generatedAt") or ""),
             ("Tool", f"{TOOL_NAME} {__version__} (GitHub Copilot CLI plugin)"),
-            ("Signed-in identity", ((stage.get("prepare") or {}).get("account")) or "–"),
+            ("Signed-in identity", ((stage.get("prepare") or {}).get("account"))
+             or ("none - AzGovViz export imported" if cov else "–")),
             ("Token source", (rep.f.get("scope") or {}).get("tokenProvider") or "–")])
+
+
+def _report_coverage(doc: Document, cov: Dict[str, Any]) -> None:
+    doc.heading("Evidence coverage", 2)
+    doc.paragraph("This assessment had no access to the tenant. What each area could be assessed from, and what "
+                  "needs tenant access:", space_after=4)
+    label = {"assessed": "Covered", "partial": "Partly covered", "not_assessed": "Not covered"}
+    rows = [[a["area"], chip({"assessed": "pass", "partial": "partial", "not_assessed": "not_assessed"}[a["status"]],
+                             label[a["status"]]), ", ".join(a["evidence"]) or "-", "; ".join(a["missing"]) or "-"]
+            for a in cov["areas"]]
+    doc.table(["Area", "Coverage", "From the AzGovViz export", "Needs tenant access"], rows, widths=[2.2, 1.4, 3, 3.4],
+              zebra=True)
+    cl = cov.get("checklists") or {}
+    notes = []
+    if cl.get("items"):
+        notes.append(f"Review checklists: {cl.get('needsAccess', 0):,} of {cl.get('items', 0):,} items need tenant "
+                     f"access, {cl.get('notApplicable', 0):,} are not applicable (resource type absent), "
+                     f"{cl.get('manual', 0):,} need manual review"
+                     + (f" ({cl['assistedByFindings']:,} answered by platform findings)." if cl.get("assistedByFindings")
+                        else "."))
+    notes += [f"{l['title']}: {l['unknown']} of {l['controls']} requirements have no evidence in the export."
+              for l in cov.get("layers") or [] if l["unknown"]]
+    if notes:
+        doc.bullets(notes)
+    doc.heading("To complete the assessment", 3)
+    doc.bullets(cov.get("toComplete") or [], numbered=True)
 
 
 # ----------------------------------------------------------------------------------------------

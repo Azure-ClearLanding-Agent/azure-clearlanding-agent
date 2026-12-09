@@ -460,6 +460,8 @@ def _cloud(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, Any]]:
     mhsm = _n(ev["special"], "microsoft.keyvault/managedhsms")
     if not ev["specialKnown"] and not kv:
         st, evid = "unknown", "Key Vault and Managed HSM inventory could not be read."
+    elif not kv and not mhsm:  # Managed HSMs known (none), Key Vault SKUs not (AzGovViz-only run)
+        st, evid = "unknown", "No Managed HSM found; Key Vault SKUs (Standard / Premium) could not be read."
     else:
         premium = int(kv.get("premium") or 0)
         st = "met" if mhsm else ("partial" if premium else "gap")
@@ -627,8 +629,9 @@ def _confidential(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, Any]]
         "medium", "next", ("skr", "mhsm"), depends=["SOV-CL-10"], workstream="security"))
     pools = ev["aksPools"]
     aci = ev["special"].get("microsoft.containerinstance/containergroups") or {}
-    if pools is None and not ev["specialKnown"]:
-        st, evid = "unknown", "Container inventory could not be read."
+    if (pools is None and not ev["specialKnown"]) or (pools is None and ev["types"].get(
+            "microsoft.containerservice/managedclusters")) or (aci.get("n") and aci.get("confidential") is None):
+        st, evid = "unknown", "Container inventory could not be read (AKS node pools or container group SKUs)."
     else:
         conf_pools = [p for p in pools or [] if CONFIDENTIAL_SIZE.match(p.get("size") or "")
                       or "kata" in (p.get("runtime") or "").lower()]

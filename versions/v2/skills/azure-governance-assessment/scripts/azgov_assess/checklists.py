@@ -74,12 +74,15 @@ CATALOG: Dict[str, Dict[str, str]] = {
 DEFAULT_SET = ["alz", "waf", "aprl"]
 BUNDLED_DIR = Path(__file__).resolve().parents[2] / "checklists"
 
-STATUSES = ["compliant", "partial", "non_compliant", "not_applicable", "no_data", "info", "error", "manual"]
+STATUSES = ["compliant", "partial", "non_compliant", "not_applicable", "no_data", "info", "error", "manual",
+            "needs_access"]
 STATUS_LABEL = {
     "compliant": "Compliant", "partial": "Partially compliant", "non_compliant": "Non-compliant",
     "not_applicable": "Not applicable", "no_data": "No matching resources", "info": "Evidence (review)",
-    "error": "Query error", "manual": "Manual review",
+    "error": "Query error", "manual": "Manual review", "needs_access": "Needs tenant access",
 }
+# The query result an OfflineEvaluator returns: the item has a query, but the run has no access to the tenant.
+NO_ACCESS = "no access to the tenant (AzGovViz-only assessment)"
 SEVERITY_WEIGHT = {"high": 3, "medium": 2, "low": 1}
 
 # ALZ items whose "service" names a resource family; used to decide applicability when a
@@ -817,6 +820,7 @@ class ChecklistEvaluator:
         self.type_counts = type_counts
         self.workers = max(1, workers)
         self.raw_dir = raw_dir
+        self.offline = False
         self._cache: Dict[str, Tuple[List[Dict[str, Any]], bool, Optional[str], float]] = {}
 
     def _run(self, query: str) -> Tuple[List[Dict[str, Any]], bool, Optional[str], float]:
@@ -850,8 +854,12 @@ class ChecklistEvaluator:
                 if q:
                     jobs.append(q)
         unique = list(dict.fromkeys(jobs))
-        util.log(f"review-checklists: {len(loaded)} checklist(s), {len(jobs)} automated items, "
-                 f"{len(unique)} unique Resource Graph queries")
+        if self.offline:
+            util.log(f"review-checklists: {len(loaded)} checklist(s), {len(jobs)} items with a Resource Graph query - "
+                     "not run (no tenant access); items for resource types absent from the export are not applicable")
+        else:
+            util.log(f"review-checklists: {len(loaded)} checklist(s), {len(jobs)} automated items, "
+                     f"{len(unique)} unique Resource Graph queries")
         started = time.time()
         done = 0
         with cf.ThreadPoolExecutor(max_workers=self.workers) as pool:
@@ -859,7 +867,7 @@ class ChecklistEvaluator:
             for fut in cf.as_completed(futures):
                 done += 1
                 fut.result()
-                if progress and (done % 25 == 0 or done == len(unique)):
+                if progress and not self.offline and (done % 25 == 0 or done == len(unique)):
                     util.log(f"  ARG queries {done}/{len(unique)} ({time.time() - started:.0f}s)")
 
         checklists = []
@@ -883,8 +891,8 @@ class ChecklistEvaluator:
                        "commit": self.source.commit, "commitDate": self.source.commit_date,
                        "local": str(self.source.local) if self.source.local else None},
             "scope": self.client.scope.describe(),
-            "queries": {"unique": len(unique), "apiCalls": self.client.calls,
-                        "durationSec": round(time.time() - started, 1)},
+            "queries": {"unique": 0 if self.offline else len(unique), "apiCalls": self.client.calls,
+                        "durationSec": round(time.time() - started, 1), **({"offline": True} if self.offline else {})},
             "corrections": list(corrections.values()),
             "checklists": checklists,
         }
@@ -914,7 +922,16 @@ class ChecklistEvaluator:
                 base.update({"automated": False, "status": "manual", "mode": None})
             else:
                 rows, truncated, error, elapsed = self._run(q)
-                if error:
+                if error == NO_ACCESS:
+                    # absent resource types are known from the AzGovViz resource list; anything else needs the query
+                    types = target_types(item)
+                    total = (sum(self.type_counts.get(t, 0) for t in types)
+                             if self.type_counts is not None and types else None)
+                    base.update({"automated": True, "query": q, "mode": None, "targetTypes": types,
+                                 "status": "not_applicable" if total == 0 else "needs_access",
+                                 "counts": {"compliant": 0, "nonCompliant": 0, "unknown": 0, "rows": 0,
+                                            "resources": 0, "typeTotal": total}})
+                elif error:
                     base.update({"automated": True, "status": "error", "error": error, "query": q, "mode": None})
                 else:
                     base.update({"automated": True, "query": q, "durationSec": round(elapsed, 2),
@@ -931,6 +948,31 @@ class ChecklistEvaluator:
             "summary": summarize(items_out),
             "items": items_out,
         }
+
+
+class _NoClient:
+    """Stands in for the Resource Graph client of an AzGovViz-only run: there is none."""
+    calls = 0
+
+    def __init__(self, description: str):
+        self._description = description
+        self.scope = self
+
+    def describe(self, *_: Any) -> str:
+        return self._description
+
+
+class OfflineEvaluator(ChecklistEvaluator):
+    """Checklist results without tenant access (AzGovViz-only runs): no query runs. Items whose resource types are
+    absent from the AzGovViz resource list are not applicable, other query items are 'needs_access', items without a
+    query stay manual (platform findings can still answer them, see analysis._assist_checklists)."""
+
+    def __init__(self, source: ChecklistSource, type_counts: Optional[Dict[str, int]], description: str):
+        super().__init__(_NoClient(description), source, type_counts, workers=1)  # type: ignore[arg-type]
+        self.offline = True
+
+    def _run(self, query: str) -> Tuple[List[Dict[str, Any]], bool, Optional[str], float]:
+        return [], False, NO_ACCESS, 0.0
 
 
 def _first_link(links: Any) -> Optional[str]:

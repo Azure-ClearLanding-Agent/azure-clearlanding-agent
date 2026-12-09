@@ -291,7 +291,7 @@ def identity_findings(ctx) -> List[Finding]:
     wildcard = [r for r in custom if "*" in [a.strip() for a in (r.get("Actions") or "").replace(";", ",").split(",")]]
     rbac_writers = [r for r in custom if (r.get("RoleAssWriteCapable") or "").lower() == "true" and r not in wildcard]
     owner_like = {r.get("RoleId") for r in rows if (r.get("RoleSecurityCustomRoleOwner") or "0") == "1"}
-    if roles:
+    if roles or ctx.has("RoleDefinitions"):  # an empty table: none (an import of the HTML report)
         status = "fail" if wildcard else ("warn" if rbac_writers else "pass")
         out.append(Finding(
             "IAM-009", DOMAIN, "Custom roles with wildcard or role-assignment permissions", "high", status,
@@ -308,7 +308,7 @@ def identity_findings(ctx) -> List[Finding]:
             metric={"ownerEquivalentAssigned": len(owner_like)}))
 
     # IAM-010 classic administrators
-    if ctx.azgv:
+    if ctx.known("ClassicAdministrators"):
         classic = ctx.t("ClassicAdministrators")
         co = [r for r in classic if "coadministrator" in (r.get("Role") or "").lower()]
         out.append(Finding(

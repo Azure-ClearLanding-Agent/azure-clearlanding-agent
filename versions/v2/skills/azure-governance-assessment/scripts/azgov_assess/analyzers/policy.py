@@ -229,17 +229,18 @@ def policy_findings(ctx) -> List[Finding]:
         ex = ctx.t("PolicyExemptions")
         no_expiry = [r for r in ex if (r.get("ExpiresOn_UTC") or "n/a").lower() in ("n/a", "")]
         expired = [r for r in ex if (r.get("ExpiresOn_UTC") or "").lower().startswith("expired")]
-        out.append(Finding(
-            "GOV-011", DOMAIN, "Policy exemptions are time-bound", "low",
-            "warn" if no_expiry or expired else "pass",
-            f"{len(ex)} exemptions: {len(no_expiry)} never expire, {len(expired)} already expired." if ex else
-            "No policy exemptions.",
-            details="Exemptions without expiry turn temporary waivers into permanent gaps.",
-            recommendation="Set an expiry and a 'Mitigated'/'Waiver' category with justification on every exemption; "
-                           "remove expired exemptions.",
-            evidence=evidence(["Exemption", "Scope", "Category", "Expires"],
-                              [[r.get("ExemptionName"), r.get("Scope"), r.get("Category"), r.get("ExpiresOn_UTC")] for r in ex]),
-            references=[REF_EXEMPT], source="AzGovViz PolicyExemptions", effort="low"))
+        if ctx.known("PolicyExemptions"):  # unknown when rebuilt from the HTML report
+            out.append(Finding(
+                "GOV-011", DOMAIN, "Policy exemptions are time-bound", "low",
+                "warn" if no_expiry or expired else "pass",
+                f"{len(ex)} exemptions: {len(no_expiry)} never expire, {len(expired)} already expired." if ex else
+                "No policy exemptions.",
+                details="Exemptions without expiry turn temporary waivers into permanent gaps.",
+                recommendation="Set an expiry and a 'Mitigated'/'Waiver' category with justification on every exemption; "
+                               "remove expired exemptions.",
+                evidence=evidence(["Exemption", "Scope", "Category", "Expires"],
+                                  [[r.get("ExemptionName"), r.get("Scope"), r.get("Category"), r.get("ExpiresOn_UTC")] for r in ex]),
+                references=[REF_EXEMPT], source="AzGovViz PolicyExemptions", effort="low"))
 
         # GOV-012 unused custom definitions + parity with built-ins
         defs = [r for r in ctx.t("PolicyDefinitions") if (r.get("Type") or "") == "Custom"]
@@ -303,25 +304,26 @@ def policy_findings(ctx) -> List[Finding]:
         # GOV-014 pending remediation
         rem = ctx.t("PolicyRemediation")
         total_rem = sum(util.to_int(r.get("nonCompliantResourcesCount")) for r in rem)
-        out.append(Finding(
-            "GOV-014", DOMAIN, "Pending DeployIfNotExists / Modify remediation", "low",
-            "warn" if total_rem else "pass",
-            f"{total_rem} non-compliant resources could be fixed by remediation tasks across {len(rem)} policies." if rem else
-            "No outstanding DeployIfNotExists/Modify remediation (AzGovViz found no policies to remediate).",
-            details="DINE/Modify policies only fix existing resources when a remediation task runs.",
-            recommendation="Create remediation tasks for these assignments (portal: Policy > Remediation) and keep the "
-                           "assignment identities least-privileged.",
-            evidence=evidence(["Assignment", "Policy", "Effect", "Resources"],
-                              [[r.get("policyAssignmentDisplayName"), r.get("policyDefinitionDisplayName"), r.get("effect"),
-                                util.to_int(r.get("nonCompliantResourcesCount"))] for r in rem]),
-            references=[REF_REMEDIATE], source="AzGovViz PolicyRemediation", effort="low"))
+        if ctx.known("PolicyRemediation"):
+            out.append(Finding(
+                "GOV-014", DOMAIN, "Pending DeployIfNotExists / Modify remediation", "low",
+                "warn" if total_rem else "pass",
+                f"{total_rem} non-compliant resources could be fixed by remediation tasks across {len(rem)} policies." if rem else
+                "No outstanding DeployIfNotExists/Modify remediation (AzGovViz found no policies to remediate).",
+                details="DINE/Modify policies only fix existing resources when a remediation task runs.",
+                recommendation="Create remediation tasks for these assignments (portal: Policy > Remediation) and keep the "
+                               "assignment identities least-privileged.",
+                evidence=evidence(["Assignment", "Policy", "Effect", "Resources"],
+                                  [[r.get("policyAssignmentDisplayName"), r.get("policyDefinitionDisplayName"), r.get("effect"),
+                                    util.to_int(r.get("nonCompliantResourcesCount"))] for r in rem]),
+                references=[REF_REMEDIATE], source="AzGovViz PolicyRemediation", effort="low"))
     return out + _policy_states(ctx)
 
 
 def _policy_states(ctx) -> List[Finding]:
     states = ctx.inv("policyStates")
     if states is None:
-        return []
+        return _policy_states_azgovviz(ctx)
     if states and "nonCompliant" in states[0]:
         r = states[0]
         non, comp = int(r.get("nonCompliant") or 0), int(r.get("compliant") or 0)
@@ -348,3 +350,38 @@ def _policy_states(ctx) -> List[Finding]:
         evidence=ev,
         references=[ref("Get compliance data", "/azure/governance/policy/how-to/get-compliance-data")],
         source="Resource Graph policyresources", effort="medium")]
+
+
+def _policy_states_azgovviz(ctx) -> List[Finding]:
+    """GOV-015 from AzGovViz when Resource Graph policy states are unavailable (e.g. an AzGovViz-only run): compliance
+    per assignment as AzGovViz reports it, so a resource evaluated by several assignments counts once per assignment."""
+    by_id: Dict[str, Dict[str, str]] = {}
+    for r in ctx.t("PolicyAssignments"):
+        if (r.get("Inheritance") or "").startswith("thisScope") and "NonCompliantResources" in r:
+            by_id.setdefault(r.get("PolicyAssignmentId") or "", r)
+    if not by_id:
+        return []
+    non = sum(util.to_int(r.get("NonCompliantResources")) for r in by_id.values())
+    comp = sum(util.to_int(r.get("CompliantResources")) for r in by_id.values())
+    total = non + comp
+    share = round(100 * non / total, 1) if total else None
+    status = "info" if share is None else ("pass" if share < 10 else ("warn" if share < 30 else "fail"))
+    worst = sorted((r for r in by_id.values() if util.to_int(r.get("NonCompliantResources"))),
+                   key=lambda r: -util.to_int(r.get("NonCompliantResources")))
+    return [Finding(
+        "GOV-015", DOMAIN, "Policy compliance state", "medium", status,
+        f"{non:,} of {total:,} resource evaluations ({share}%) are non-compliant across {len(by_id)} policy "
+        "assignments (AzGovViz counts a resource once per assignment that evaluates it)."
+        if total else "No policy compliance data in the AzGovViz output.",
+        details="Non-compliance shows where existing guardrails are already being violated; it is the backlog for "
+                "remediation and exemption decisions.",
+        recommendation="Triage non-compliance by initiative: remediate, exempt with expiry, or adjust the policy.",
+        evidence=evidence(["Assignment", "Scope", "Non-compliant resources", "Compliant resources"],
+                          [[r.get("PolicyAssignmentDisplayName"),
+                            r.get("PolicyAssignmentScopeName") or r.get("MgName") or r.get("subscriptionName"),
+                            util.to_int(r.get("NonCompliantResources")), util.to_int(r.get("CompliantResources"))]
+                           for r in worst]),
+        references=[ref("Get compliance data", "/azure/governance/policy/how-to/get-compliance-data")],
+        source="AzGovViz PolicyAssignments",
+        effort="medium")]
+

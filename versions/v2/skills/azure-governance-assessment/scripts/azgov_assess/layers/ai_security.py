@@ -111,6 +111,10 @@ REF = {
 GENERATIVE_KINDS = {"openai", "aiservices"}
 
 
+FIELD_LABELS = {"disableLocalAuth": "local authentication", "identity": "managed identity",
+                "restrictOutbound": "outbound network restriction", "keySource": "encryption key source"}
+
+
 def _ref(*keys: str) -> List[Dict[str, str]]:
     return [{"title": REF[k][0], "url": REF[k][1]} for k in keys if k in REF]
 
@@ -169,7 +173,9 @@ def gather(ctx: LayerContext) -> Dict[str, Any]:
                        for r in rows if r.get("DeploymentName")]
     related = {r.get("type"): int(r.get("n") or 0) for r in ctx.inv("ai_related") or []}
     gen = [a for a in accounts or [] if (a.get("kind") or "").lower() in GENERATIVE_KINDS]
-    subs_with_ai = {a.get("subscriptionId") for a in accounts or []}  # the Defender 'AI' plan covers AI services
+    # the Defender 'AI' plan covers AI services (accounts without a known subscription - placeholders of an import of
+    # the AzGovViz HTML report - cannot be matched to a plan)
+    subs_with_ai = {a.get("subscriptionId") for a in accounts or [] if a.get("subscriptionId")}
     plans = ctx.inv("defenderPlans")
     if not plans and ctx.table("MDfCCoverage"):
         plans = [{"subscriptionId": r.get("subscriptionId"), "plan": r.get("plan"), "tier": r.get("pricingTier")}
@@ -215,14 +221,17 @@ def _workload_controls(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, 
     sensitive = ctx.intake.get("dataClassification") in ("confidential", "highly_confidential")
     out = []
 
-    def by(pred) -> Tuple[str, str, int]:
+    def by(pred, *fields: str) -> Tuple[str, str, int]:
         if acc is None:
             return "unknown", "AI accounts could not be read.", 0
+        if acc and fields and not ctx.known("ai_accounts", *fields):
+            return "unknown", (f"The AI accounts' {' / '.join(FIELD_LABELS.get(f, f) for f in fields)} setting is not "
+                               "part of the AzGovViz export - verify with tenant access."), 0
         good = [a for a in acc if pred(a)]
         return _ratio_status(len(good), len(acc)), _share(len(good), len(acc)), len(good)
-    st, share, _ = by(lambda a: a.get("disableLocalAuth"))
+    st, share, _ = by(lambda a: a.get("disableLocalAuth"), "disableLocalAuth")
     st, evid = _with_checklist(ctx, ["AI.102"], st, f"{share} AI accounts have local (key) authentication disabled."
-                               if acc is not None else share)
+                               if st != "unknown" else share)
     out.append(_control(
         "AIS-01", "access", "Keyless authentication to AI endpoints",
         "Clients authenticate with Microsoft Entra ID (managed identities); API keys (local authentication) are "
@@ -230,19 +239,30 @@ def _workload_controls(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, 
         "Move clients to Entra ID tokens with managed identities and the 'Cognitive Services OpenAI User' role, then "
         "disable local authentication (assign the built-in policy that requires it).", "medium", "now",
         ["LLM02", "LLM10"], ["AML.T0012", "AML.T0040"], ["keyless"], _items(ctx, ["AI.101", "AI.102", "AI.62", "AI.95"]),
-        nist=["MANAGE"], table=_accounts_table(acc or [], [("disableLocalAuth", "Local auth disabled")])))
-    st, share, _ = by(lambda a: "assigned" in (a.get("identity") or "").lower())
+        nist=["MANAGE"], table=_accounts_table(acc or [], [("disableLocalAuth", "Local auth disabled")])
+        if ctx.known("ai_accounts", "disableLocalAuth") else None))
+    st, share, _ = by(lambda a: "assigned" in (a.get("identity") or "").lower(), "identity")
     out.append(_control(
         "AIS-02", "access", "Managed identities for AI services",
         "AI accounts use a managed identity to reach storage, search and key vaults, so no secrets are stored.", st,
-        "medium", f"{share} AI accounts have a managed identity." if acc is not None else share,
+        "medium", f"{share} AI accounts have a managed identity." if st != "unknown" else share,
         "Enable a system- or user-assigned managed identity on the AI accounts and grant it least-privilege roles on "
         "the data stores it reads.", "low", "now", ["LLM02"], ["AML.T0012"], ["aoai_sec"],
         _items(ctx, ["AI.62", "AI.99"])))
     st, share, _ = by(lambda a: (a.get("publicNetworkAccess") or "").lower() == "disabled"
                       or (a.get("defaultAction") or "").lower() == "deny" or int(a.get("privateEndpoints") or 0) > 0)
-    st, evid = _with_checklist(ctx, ["AI.77"], st, f"{share} AI accounts restrict network access (public access "
-                               "disabled, default deny or private endpoint)." if acc is not None else share)
+    evid = (f"{share} AI accounts restrict network access (public access disabled, default deny or private "
+            "endpoint)." if acc is not None else share)
+    if acc and not ctx.known("ai_accounts", "defaultAction"):
+        # AzGovViz-only run: public access (Model Deployment Insights) and private endpoints are known, the network
+        # rules are not - an account that is neither disabled nor private may still allow selected networks only
+        private = [a for a in acc if (a.get("publicNetworkAccess") or "").lower() == "disabled"
+                   or int(a.get("privateEndpoints") or 0) > 0]
+        st = "met" if len(private) == len(acc) else "unknown"
+        evid = (f"{_share(len(private), len(acc))} AI accounts have public network access disabled or a private "
+                "endpoint." + ("" if st == "met" else " Network rules (selected networks) are not part of the AzGovViz "
+                               "export, so whether the others accept internet traffic is not known - verify."))
+    st, evid = _with_checklist(ctx, ["AI.77"], st, evid)
     out.append(_control(
         "AIS-03", "network", "AI endpoints not exposed to the internet",
         "Azure OpenAI / AI Services accounts accept traffic only from approved networks or private endpoints.",
@@ -252,11 +272,11 @@ def _workload_controls(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, 
         ["network"], _items(ctx, ["AI.103", "AI.104", "AI.77", "AI.56"]), nist=["MANAGE"],
         table=_accounts_table(acc or [], [("publicNetworkAccess", "Public access"), ("privateEndpoints",
                                                                                      "Private endpoints")])))
-    st, share, _ = by(lambda a: a.get("restrictOutbound"))
+    st, share, _ = by(lambda a: a.get("restrictOutbound"), "restrictOutbound")
     out.append(_control(
         "AIS-04", "network", "Outbound traffic from AI services restricted",
         "AI services can only reach approved destinations (data loss prevention), so connectors cannot exfiltrate "
-        "data.", st, "medium", f"{share} AI accounts restrict outbound network access." if acc is not None else share,
+        "data.", st, "medium", f"{share} AI accounts restrict outbound network access." if st != "unknown" else share,
         "Enable restrictOutboundNetworkAccess with an allowed FQDN list on the AI accounts.", "low", "next",
         ["LLM02", "LLM06"], ["AML.T0024", "AML.T0057"], ["outbound"], _items(ctx, ["AI.106", "AI.107"])))
     apim = ev["related"].get("microsoft.apimanagement/service", 0)
@@ -278,13 +298,13 @@ def _workload_controls(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, 
         "managed-identity authentication to the backends) and block direct access.", "medium", "next",
         ["LLM10", "LLM06"], ["AML.T0029", "AML.T0034"], ["gateway"], _items(ctx, ["AI.109", "AI.50", "AI.94"]),
         nist=["MANAGE"], depends=["AIS-03"]))
-    st, share, _ = by(lambda a: (a.get("keySource") or "").lower() == "microsoft.keyvault")
+    st, share, _ = by(lambda a: (a.get("keySource") or "").lower() == "microsoft.keyvault", "keySource")
     out.append(_control(
         "AIS-06", "data", "Customer-managed keys for AI data at rest",
         "Fine-tuning data, uploaded files and stored completions are encrypted with customer-managed keys when the data "
         "classification requires it.", st if sensitive or st in ("met", "unknown", "not_applicable") else "partial"
         if st == "gap" else st, "high" if sensitive else "low",
-        f"{share} AI accounts use customer-managed keys." if acc is not None else share,
+        f"{share} AI accounts use customer-managed keys." if st != "unknown" else share,
         "Configure customer-managed keys (Key Vault Premium or Managed HSM) on the AI accounts that hold sensitive data "
         "and enforce it with Azure Policy.", "medium", "later", ["LLM02"], ["AML.T0057"], ["cmk"],
         _items(ctx, ["AI.49", "AI.92"])))

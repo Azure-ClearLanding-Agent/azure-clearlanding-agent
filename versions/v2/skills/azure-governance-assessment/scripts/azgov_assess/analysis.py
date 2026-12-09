@@ -66,6 +66,11 @@ class Context:
     def has(self, suffix: str) -> bool:
         return bool(self.azgv and self.azgv.has(suffix))
 
+    def known(self, suffix: str) -> bool:
+        """AzGovViz ran and this table is not missing for lack of data (an import rebuilt from the HTML report lacks
+        some tables; an absent CSV of a real AzGovViz run means nothing was found)."""
+        return bool(self.azgv and self.azgv.known(suffix))
+
     def inv(self, key: str) -> Optional[List[Dict[str, Any]]]:
         return (self.inventory or {}).get(key)
 
@@ -256,7 +261,7 @@ def _assist_checklists(findings: List[Dict[str, Any]], checklists: Optional[Dict
         changed = False
         for item in cl.get("items", []):
             hit = mapping.get(item.get("guid"))
-            if hit and item.get("status") in ("manual", "no_data", "info", "error"):
+            if hit and item.get("status") in ("manual", "no_data", "info", "error", "needs_access"):
                 item["assistedBy"] = hit["findingId"]
                 item["assistedStatus"] = hit["status"]
                 item["assistedSummary"] = hit.get("summary")
@@ -271,19 +276,32 @@ def _assist_checklists(findings: List[Dict[str, Any]], checklists: Optional[Dict
 # Brief for the AI step
 # ----------------------------------------------------------------------------------------------
 def brief_markdown(result: Dict[str, Any], max_findings: int = 60, layers: Optional[Dict[str, Dict[str, Any]]] = None,
-                   plan: Optional[Dict[str, Any]] = None, intake: Optional[Dict[str, Any]] = None) -> str:
+                   plan: Optional[Dict[str, Any]] = None, intake: Optional[Dict[str, Any]] = None,
+                   coverage: Optional[Dict[str, Any]] = None) -> str:
     t = result.get("tenant") or {}
     sc = result["scores"]
     lines = [f"# Azure governance assessment brief - {t.get('displayName') or t.get('tenantId')}", ""]
-    lines.append(f"- Tenant: {t.get('displayName') or '?'} ({t.get('defaultDomain') or '?'}) `{t.get('tenantId')}`")
+    org = ((intake or {}).get("organization") or {}).get("name")
+    lines.append(f"- Tenant: {t.get('displayName') or (org + ' (from the questionnaire)' if org else '?')} "
+                 f"({t.get('defaultDomain') or '?'}) `{t.get('tenantId') or 'tenant ID not in the evidence'}`")
     lines.append(f"- Scope: {(result.get('scope') or {}).get('description') or 'n/a'}")
     src = result["sources"]
     lines.append(f"- Sources: AzGovViz {src['azgovviz'].get('version') or 'not run'}; Resource Graph inventory "
-                 f"{'yes' if src['inventory']['available'] else 'no'}; review-checklists "
+                 f"{('derived from the AzGovViz export' if coverage else 'yes') if src['inventory']['available'] else 'no'}"
+                 "; review-checklists "
                  f"{((src['checklists'].get('source') or {}).get('commit') or '')[:7] or ('yes' if src['checklists']['available'] else 'no')}")
     lines.append(f"- Overall score: **{sc['overall']['score']}** / 100 - maturity "
                  f"**{sc['overall']['rating']['name']}** (level {sc['overall']['rating']['level']})")
     lines.append("")
+    if coverage:
+        from .offline import coverage_sentence
+        lines += ["## Evidence coverage (AzGovViz-only assessment)", "", coverage_sentence(coverage), "",
+                  "Write about what the export shows. Name the areas below as not assessed - do not report them as "
+                  "gaps or as compliant, and say the score is indicative.", "",
+                  "| Area | Coverage | Needs tenant access |", "|---|---|---|"]
+        lines += [f"| {a['area']} | {a['status'].replace('_', ' ')} | {'; '.join(a['missing']) or '-'} |"
+                  for a in coverage["areas"]]
+        lines.append("")
     lines.append("## Facts")
     for k, v in (result.get("facts") or {}).items():
         if isinstance(v, (int, float, str)) and v not in ("", None):

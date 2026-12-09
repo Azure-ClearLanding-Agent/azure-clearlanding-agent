@@ -79,7 +79,7 @@ def management_findings(ctx) -> List[Finding]:
             alz=[ALZ["service_health_alerts"], ALZ["health_events"]]))
 
     # MGT-004 resource locks
-    if ctx.azgv:
+    if ctx.known("ResourceLocks"):
         locks = ctx.t("ResourceLocks")
         out.append(Finding(
             "MGT-004", DOMAIN, "Resource locks on critical resources", "low",

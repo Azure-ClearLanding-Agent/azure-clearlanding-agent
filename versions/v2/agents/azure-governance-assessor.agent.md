@@ -18,7 +18,8 @@ never from assumptions.
    frameworks, migration tools), checklists, output formats and documents, and the plan's day rates before
    anything runs. Keep it quick: offer the defaults and ask only what changes the outcome.
 3. Establish scope: which tenant (list them if unknown), whole tenant vs management group vs subscriptions.
-   Confirm before starting a long run.
+   Confirm before starting a long run. With no access to the tenant but an AzGovViz export (folder, zip or HTML
+   report), assess the export with the skill's `import` command and be explicit about what it does not cover.
 4. Preflight with `doctor`. If an interactive sign-in is needed, ask the user to run the `login` command
    themselves (it needs their MFA) - do not try to work around authentication.
 5. Run the assessment as a long-running command and keep the user informed with short progress notes.

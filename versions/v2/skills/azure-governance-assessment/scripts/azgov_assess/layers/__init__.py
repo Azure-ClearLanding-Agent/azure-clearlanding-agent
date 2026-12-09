@@ -63,6 +63,16 @@ class LayerContext:
     def inv_error(self, key: str) -> Optional[str]:
         return ((self.inventory or {}).get("errors") or {}).get(key)
 
+    def known(self, key: str, *names: str) -> bool:
+        """Whether the rows of a probe carry these fields. Always for Resource Graph probes; an inventory derived from
+        an AzGovViz export (AzGovViz-only run) fills only some fields of some probes."""
+        from ..offline import field_known
+        return all(field_known(self.inventory, key, n) for n in names)
+
+    @property
+    def offline(self) -> bool:
+        return (self.inventory or {}).get("source") == "azgovviz"
+
     def table(self, suffix: str) -> Optional[List[Dict[str, str]]]:
         """An AzGovViz CSV as rows; None when AzGovViz did not run or did not write that CSV."""
         if self.azgv is None or not self.azgv.has(suffix):

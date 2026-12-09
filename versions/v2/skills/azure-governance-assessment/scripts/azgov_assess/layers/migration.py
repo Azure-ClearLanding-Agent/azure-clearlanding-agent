@@ -98,7 +98,7 @@ REF = {
 }
 
 ITEM_STATUS = {"compliant": "met", "partial": "partial", "non_compliant": "gap", "manual": "manual", "info": "manual",
-               "no_data": "unknown", "error": "unknown", "not_applicable": "not_applicable"}
+               "no_data": "unknown", "error": "unknown", "not_applicable": "not_applicable", "needs_access": "unknown"}
 GAP_DAYS = {"high": 1.0, "medium": 0.75, "low": 0.5}       # fix what a query found
 ACTIVITY_DAYS = {"high": 1.0, "medium": 0.75, "low": 0.5}  # confirm or complete a readiness activity
 OVERLAP = 0.5  # Dr Migrate's application-centric planning replaces part of the Azure Migrate assessment work

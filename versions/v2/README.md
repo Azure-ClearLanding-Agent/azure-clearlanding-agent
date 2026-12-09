@@ -96,7 +96,7 @@ Installed it from the earlier repository `kloba/azgovviz-assessment-plugin`? Tha
 ### 3. Check the installation
 
 ```bash
-copilot plugin list                 # -> azgovviz-assessment@azure-clearlanding-agent (v2.0.0)
+copilot plugin list                 # -> azgovviz-assessment@azure-clearlanding-agent (v2.1.0)
 copilot                             # start a session (plugins load at start-up), then:
 > /azgov-doctor <tenant-id>         # Python, PowerShell 7, modules, GitHub access, Azure sign-in and permissions
 ```
@@ -153,6 +153,7 @@ Ask in natural language, or use the commands:
 > /azgov-questionnaire --docx Assessment-Questionnaire.docx       # blank questionnaire for a customer
 > /azgov-assess <tenant-id> --intake intake.json
 > /azgov-checklists <tenant-id> --checklists alz,waf,aprl,aks
+> /azgov-import ./AzGovViz-output --intake intake.json              # no access to the tenant
 > What do we need to do to run on a Sovereign Private Cloud with Azure Local?
 > Who has Owner on the production subscription in the last assessment?
 ```
@@ -160,6 +161,30 @@ Ask in natural language, or use the commands:
 Copilot asks the questionnaire first (accepting the defaults takes one reply), lists tenants if you do not specify
 one, checks prerequisites, asks you to sign in when needed, runs the assessment, writes the AI analysis and renders
 the documents.
+
+## Without access to the tenant (AzGovViz export)
+
+A partner often gets the customer's AzGovViz output but no credentials. Point the plugin at it:
+
+```text
+> /azgov-import ./customer-azgovviz-output --intake intake.json
+> Assess this AzGovViz report, I have no access to the tenant: ~/Downloads/AzGovViz_6.7.4_20261208_133238_contoso.html
+```
+
+- **Input**: the AzGovViz output folder (best: the CSV files next to the HTML report), a zip of it, or the HTML
+  report alone - from it the engine rebuilds role and policy assignments, subscriptions, Defender plans, network,
+  storage and model deployments from the tables the report embeds.
+- **What you get**: the same documents, labelled as an AzGovViz-only assessment. Findings that the export can
+  answer are evaluated exactly as with tenant access (on our test tenant 57 of 63 findings from the output folder,
+  51 from the HTML report, all with the same verdicts); the rest, layer requirements without evidence and checklist
+  items that need a Resource Graph query are listed in an **Evidence coverage** section with what is missing and how
+  to complete the assessment. Scores are marked indicative.
+- **To complete it** without access yourself: the customer runs the assessment (`azgov-assess run`, Reader on the
+  Tenant Root Group) and shares the run folder; `/azgov-import <run.zip> --intake intake.json` writes the documents
+  with your questionnaire answers.
+
+Nothing is sent to Azure and nobody signs in; the review checklists are still downloaded from GitHub unless you
+pass `--checklists-path`.
 
 ## The engine (`azgov-assess`)
 
@@ -172,6 +197,8 @@ $S/azgov-assess intake --out intake.json --set regulations=gdpr,nis2 --set sover
 $S/azgov-assess doctor --tenant <id>
 $S/azgov-assess run --tenant <id> --intake intake.json [--subscriptions a,b] [--consumption] [--open]
 $S/azgov-assess run --tenant <id> --skip-azgovviz --layers none        # Resource Graph + checklists only
+$S/azgov-assess import <AzGovViz folder | zip | html> --intake intake.json   # no tenant access (AzGovViz export)
+$S/azgov-assess import <run folder | run zip> --intake intake.json      # a run the customer collected
 $S/azgov-assess insights-template --run-dir <run>                     # contract for the AI analysis step
 $S/azgov-assess validate-insights --run-dir <run>
 $S/azgov-assess report --run-dir <run> [--formats docx,pdf,html] [--intake new.json] [--open]
@@ -216,9 +243,9 @@ the nine design-area scores.
   summary. The result supports evidence for sovereignty requirements; it is not a compliance attestation.
 - **AI security risks** – controls `AIS-01`…`AIS-24`, built from the review-checklists AI content (AI Landing Zone
   item IDs such as `AI.102` are listed per control) and Resource Graph; the questionnaire's AI frameworks decide
-  which mappings are shown (the OWASP LLM Top 10 is always used: the risk register is built on it). Content
-  filters, Prompt Shields, system prompts and AI processes are not visible in Azure Resource Manager and are marked
-  for manual review.
+  which mappings are shown (the OWASP LLM Top 10 is always used: the risk register is built on it). Content-filter
+  and Prompt Shields configurations are not evaluated yet, and system prompts and AI processes are not visible in
+  Azure Resource Manager; these controls are marked for manual review.
 - **Migration readiness** – landing-zone prerequisites `MIG-LZ-01`…`08` (from the governance findings) and one
   control per checklist subcategory (`MIG-A01`…`MIG-D01`, `DRM-A01`…`DRM-D01`) with the item verdicts as evidence.
   The bundled checklists live in `skills/azure-governance-assessment/checklists/` (see its README). Azure Migrate

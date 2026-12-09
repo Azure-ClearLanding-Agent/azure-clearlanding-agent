@@ -5,7 +5,9 @@
 A GitHub Copilot CLI plugin that assesses an Azure tenant the way a landing-zone consultant would: a short
 questionnaire, AzGovViz and the Azure review checklists evaluated with Resource Graph, sovereignty, AI security and
 migration readiness layers, an AI-written analysis, and Word / PDF / HTML deliverables with a remediation project
-plan and a partner time and cost estimate. Read-only - it never changes Azure resources.
+plan and a partner time and cost estimate. Read-only - it never changes Azure resources. No access to the tenant?
+It also assesses an existing AzGovViz export (output folder, zip or HTML report) and says what that evidence cannot
+cover ([details](versions/v2/README.md#without-access-to-the-tenant-azgovviz-export)).
 
 **[Read the current version's documentation](versions/v2/README.md)** ·
 **[Sample report (PDF)](versions/v2/docs/sample-report.pdf)** ·
@@ -33,14 +35,14 @@ Not supported: GitHub Enterprise Server (Copilot is not available there).
 
 Each full assessment uses GitHub AI credits. For customer work, we recommend Copilot Pro+, Business or Enterprise.
 
-**Azure access.** Read-only access to the tenant you assess.
+**Azure access.** Read-only access to the tenant you assess - or, without any access, the customer's AzGovViz output ([AzGovViz-only assessment](versions/v2/README.md#without-access-to-the-tenant-azgovviz-export)).
 
 ## Install
 
 ```bash
 copilot plugin marketplace add Azure-ClearLanding-Agent/azure-clearlanding-agent
 copilot plugin install azgovviz-assessment@azure-clearlanding-agent
-copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.0.0)
+copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.1.0)
 ```
 
 Then start `copilot` and run `/azgov-doctor <tenant-id>`. Prerequisites, permissions, sign-in and usage are in
@@ -63,7 +65,7 @@ The repository keeps every major version side by side; the marketplace publishes
 
 | Folder | Version | Status | What it adds |
 |---|---|---|---|
-| [`versions/v2`](versions/v2/README.md) | 2.0.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate |
+| [`versions/v2`](versions/v2/README.md) | 2.1.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate; 2.1: assessment from an AzGovViz export without tenant access |
 | [`versions/v1`](versions/v1/README.md) | 1.1.0 | kept | AzGovViz + review checklists, scored findings, AI analysis, PDF and HTML report |
 
 A kept version can still be installed straight from its folder, for example

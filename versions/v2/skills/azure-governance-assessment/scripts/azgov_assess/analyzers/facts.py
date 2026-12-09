@@ -184,7 +184,7 @@ def collect(ctx) -> Dict[str, Any]:
         facts["customPolicyDefinitions"] = sum(1 for r in ctx.t("PolicyDefinitions") if r.get("Type") == "Custom") or None
         facts["customPolicySetDefinitions"] = sum(1 for r in ctx.t("PolicySetDefinitions") if r.get("Type") == "Custom") or None
         facts["customRoles"] = sum(1 for r in ctx.t("RoleDefinitions") if r.get("Type") == "Custom") or None
-    facts["policyExemptions"] = len(ctx.t("PolicyExemptions")) if ctx.azgv else None
+    facts["policyExemptions"] = len(ctx.t("PolicyExemptions")) if ctx.known("PolicyExemptions") else None
 
     # rbac facts
     ra_unique: Dict[str, Dict[str, str]] = {}
