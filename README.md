@@ -12,6 +12,12 @@ plan and a partner time and cost estimate. Read-only - it never changes Azure re
 **[Sample report (Word)](versions/v2/docs/sample-report.docx)** ·
 **[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)**
 
+## Disclaimer
+
+The ClearLanding Agent is not a Microsoft product or service.
+
+The agent is intended to support assessments, not to replace professional judgment. We strongly recommend that a qualified professional review all findings and recommendations in the context of your environment before you implement any recommended changes.
+
 ## Requirements
 
 **GitHub Copilot plan.** ClearLanding agent runs in GitHub Copilot CLI, which is included in every Copilot plan.
