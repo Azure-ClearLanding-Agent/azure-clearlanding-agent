@@ -1,11 +1,11 @@
 {
-  "name": "azgovviz-assessment-marketplace",
+  "name": "azure-clearlanding-agent",
   "owner": {
-    "name": "Taras Kloba",
-    "url": "https://github.com/kloba"
+    "name": "Azure ClearLanding Agent",
+    "url": "https://github.com/Azure-ClearLanding-Agent"
   },
   "metadata": {
-    "description": "Azure governance assessment plugin for GitHub Copilot CLI (AzGovViz + Azure review checklists + sovereignty, AI security and migration layers + remediation plan).",
+    "description": "Azure ClearLanding Agent - GitHub Copilot CLI plugin for Azure landing-zone, governance, sovereignty, AI security and migration assessments. The repository keeps every major version under versions/; this marketplace publishes one.",
     "version": "2.0.0"
   },
   "plugins": [
@@ -13,7 +13,7 @@
       "name": "azgovviz-assessment",
       "description": "Questionnaire-driven Azure governance assessment: AzGovViz, Azure/review-checklists with Resource Graph, sovereignty / AI security / migration layers, AI analysis, remediation plan with partner time and cost estimate - as Word documents, PDF and interactive HTML.",
       "version": "2.0.0",
-      "source": "./",
+      "source": "./versions/v2",
       "category": "cloud-governance",
       "keywords": [
         "azure",

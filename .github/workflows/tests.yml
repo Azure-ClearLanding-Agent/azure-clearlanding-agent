@@ -25,10 +25,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: Unit tests (stdlib only, no Azure access)
-        run: python -m unittest discover -s tests -v
-      - name: Plugin manifests are valid JSON
-        run: python -c "import json; [json.load(open(p, encoding='utf-8')) for p in ('plugin.json', '.github/plugin/marketplace.json')]"
+      - name: Versions and marketplace manifests
+        run: python .github/scripts/check_marketplace.py
+      - name: Unit tests of every version (stdlib only, no Azure access)
+        run: python .github/scripts/test_plugins.py
       - name: PowerShell scripts parse
         shell: pwsh
         run: |
