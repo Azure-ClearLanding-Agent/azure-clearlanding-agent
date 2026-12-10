@@ -88,9 +88,9 @@ plugin first - every version uses the plugin name `azgovviz-assessment`).
 versions/v2/                      plugin.json, agents/, commands/, skills/, tests/, docs/, README.md
 versions/v1/                      the same layout, frozen at 1.1.0
 ```
-## Assessment inventory
+## Assessments inventory
 
-Set the scope by telling the ClearLanding agent which checks to run and what to consider. No questionnaire is required. The agent uses read-only evidence and flags items that need manual review. Findings help prioritize remediation and support professional review; they do not certify compliance.
+You can set the scope by telling the ClearLanding agent which checks to run and what to consider. No questionnaire is required. The agent uses read-only evidence and flags items that need manual review. Findings help prioritize remediation and support professional review; they do not certify compliance.
 
 | Category | Coverage |
 | --- | --- |
