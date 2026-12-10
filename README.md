@@ -88,11 +88,27 @@ plugin first - every version uses the plugin name `azgovviz-assessment`).
 versions/v2/                      plugin.json, agents/, commands/, skills/, tests/, docs/, README.md
 versions/v1/                      the same layout, frozen at 1.1.0
 ```
+## Assessment inventory
+
+Set the scope by telling the ClearLanding agent which checks to run and what to consider. No questionnaire is required. The agent uses read-only evidence and flags items that need manual review. Findings help prioritize remediation and support professional review; they do not certify compliance.
+
+| Category | Coverage |
+| --- | --- |
+| Checklists and service guides | Azure Landing Zone (ALZ) Review; Well-Architected Framework (WAF) Review; Azure Proactive Resiliency Library (APRL); AI Landing Zone Review; Azure OpenAI (Well-Architected service guide); Azure Machine Learning (Well-Architected service guide); Azure Migrate (Azure Catalyst) Readiness Review; Dr Migrate Readiness Review; Identity Review; Key Vault Review; Data Security Review; AKS Review; Azure Virtual Desktop Review; App Service Review; API Management Review; Azure Storage Review; Application Delivery Networking Review; Azure Front Door Review; Container Registry Security Review; SAP on Azure Review; Azure VMware Solution Design Review; Service Bus Review; Service Fabric Review; Multitenancy Review; Azure Local (Azure Stack HCI) Review; Azure Arc Review; Resiliency Review; Cost Optimization Review; Full WAF (WAF + APRL + service guides) |
+| Scripts, tools, and modules | Azure Governance Visualizer (AzGovViz); Dr Migrate, Azure Catalyst input |
+| Frameworks and baselines | Microsoft Cloud Adoption Framework (CAF) for Azure; Azure Well-Architected Framework (WAF); Sovereign Landing Zone (SLZ) Controls — L1, L2, L3; Microsoft cloud security benchmark; Sovereignty Baseline – Global Policies; Sovereignty Baseline – Confidential Policies; OWASP Top 10 for LLM Applications (2025); MITRE ATLAS; NIST AI Risk Management Framework |
+| Assessment layers and sovereignty targets | Azure Governance Assessment; Sovereignty readiness; AI security risks; Migration readiness; Sovereign Public Cloud; Sovereign Public Cloud with confidential computing; Sovereign Private Cloud on Azure Local readiness |
+| Design areas scored — Governance | Identity & Access; Resource Organization; Governance & Policy; Security; Network; Management & Monitoring; Reliability & Resiliency; Cost Management; Performance Efficiency |
+| Design areas reviewed — AI security | Identity and access; Network isolation and exfiltration; Data protection and residency; Threat protection and monitoring; Responsible AI and content safety; AI governance and lifecycle |
+| Regulations, standards, and compliance schemes validation | GDPR – EU General Data Protection Regulation; NIS2 – EU Network and Information Security Directive; DORA – EU Digital Operational Resilience Act; EU AI Act; EU Data Act; ENS – Esquema Nacional de Seguridad (Spain); HIPAA; EUCS – EU cybersecurity certification scheme for cloud services; BSI C5; SecNumCloud; ISO/IEC 27001; ISO/IEC 42001; SOC 2; PCI DSS; NIST Cybersecurity Framework 2.0 |
+| Geographic boundaries review | EU Data Boundary; European Economic Area; Specific countries only; No geographic restriction |
 
 ## Authors
 
 - Taras Kloba ([@kloba](https://github.com/kloba))
 - Roman Russev ([@RomanR-Tech](https://github.com/RomanR-Tech))
+- Abdelouhab Amri
+- Christian Burdea
 
 ## License
 
