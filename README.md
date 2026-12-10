@@ -20,6 +20,8 @@ The ClearLanding Agent is not a Microsoft product or service.
 
 The agent is intended to support assessments, not to replace professional judgment. We strongly recommend that a qualified professional review all findings and recommendations in the context of your environment before you implement any recommended changes.
 
+Before running ClearLanding, we strongly recommend reading [METADATAINVENTORY.md](./METADATAINVENTORY.md) and [PRIVACY.md](./PRIVACY.md) so you understand what Azure environment metadata the assessment reads, where it is stored, and what data may be sent to GitHub Copilot if you use AI analysis.
+
 ## Requirements
 
 **GitHub Copilot plan.** ClearLanding agent runs in GitHub Copilot CLI, which is included in every Copilot plan.
