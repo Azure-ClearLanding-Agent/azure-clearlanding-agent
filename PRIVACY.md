@@ -116,7 +116,23 @@ The same page describes GitHub's zero data retention and no-training agreements 
 - **All other GitHub accounts and plans:** no processing region is guaranteed. Requests may be processed outside the EU by GitHub and its model providers.
 - **If the customer requires EU-only processing,** agree before the run that the assessor uses an EU data-residency GitHub enterprise with the policy enabled, and record the plan and model used in the engagement file.
 - **If no compliant option is available,** skip the AI step. The engine produces the scored findings, layers and plan deterministically, without AI. For a run with no Copilot processing at all, start the engine directly from a terminal rather than through a Copilot session.
-- *[Maintainers: state GitHub's retention period for Copilot CLI prompts and responses, with a link to the current GitHub documentation.]*
+
+#### Running ClearLanding directly from a terminal
+
+The assessor can run the ClearLanding assessment engine directly from a terminal, without starting GitHub Copilot CLI. In this mode, the engine runs on the assessor’s machine. It uses the assessor’s Microsoft Entra identity and read-only Azure permissions to collect environment metadata from the Azure scope being assessed. It produces scored findings, checklist results and a remediation plan without AI, and saves the assessment outputs to the local run folder. No assessment data is sent to GitHub Copilot for model processing in this mode.
+
+Running without Copilot does not mean running offline. The engine still connects to Azure to collect environment metadata, and the first run may download dependencies if they are not already available locally.
+
+#### Retention when using GitHub Copilot CLI
+
+If the assessor chooses to use GitHub Copilot CLI for AI analysis, assessment evidence and command output that Copilot reads may be included in the prompt sent for model processing. Running Copilot CLI in a local terminal does not make model processing local.
+
+**GitHub service retention.** For GitHub Copilot Business and Enterprise, GitHub does not retain CLI inputs and outputs by default. GitHub may retain them for a limited period to investigate confirmed policy violations or protect the security and integrity of the service. GitHub does not publish a fixed duration for those exceptions. Do not assume the same default applies to individual Copilot plans, and check the retention terms for the selected model.
+
+**CLI session history.** Copilot CLI stores conversation history locally and may sync a copy to the assessor’s GitHub account. For Business and Enterprise, session history stays local if the **Store local sessions in the Cloud** policy is disabled or unconfigured. The assessor can also start a single run with `copilot --sync-session=off`. This disables history sync for that run; it does not disable model processing or remove copies already uploaded. GitHub’s session documentation does not specify an automatic expiry for local or synced CLI history.
+
+**For customer engagements.** If the customer does not approve sending assessment data to Copilot for processing, run the assessment engine directly from a terminal outside Copilot CLI. If Copilot is approved, confirm the plan, model and session-sync settings before the run. Manage retention of the local assessment run folder and CLI session history separately: deleting the run folder does not delete the session history.
+
 
 **What the AI does not do.** It does not call Azure, and it does not create, change or delete resources. The engine collects the environment metadata before the AI step. The plugin requires that every AI statement trace back to the run's evidence files.
 
