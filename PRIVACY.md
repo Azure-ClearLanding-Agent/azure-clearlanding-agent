@@ -2,7 +2,7 @@
 
 **ClearLanding agent** (operationalizing Azure infra and sovereign assessment)
 
-This statement explains where the ClearLanding agent runs, which accounts it uses, where its assessment results are stored, which AI model processes them, and what the agent will never do to an Azure estate. For the full list of what the agent reads, see [ENVIRONMENT-METADATA.md](ENVIRONMENT-METADATA.md).
+This statement explains where the ClearLanding agent runs, which accounts it uses, where its assessment results are stored, which AI model processes them, and what the agent will never do to an Azure estate. For the full list of what the agent reads, see [METADATAINVENTORY.md](METADATAINVENTORY.md).
 
 > This file describes how the open-source plugin works. It is not a contract, a data processing agreement or legal advice. Your own agreements with GitHub, Microsoft and your customer govern your obligations. 
 
