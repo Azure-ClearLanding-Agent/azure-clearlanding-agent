@@ -1,4 +1,4 @@
-# Azure ClearLanding Agent
+# ClearLanding Agent for Azure
 
 [![tests](https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent/actions/workflows/tests.yml)
 
