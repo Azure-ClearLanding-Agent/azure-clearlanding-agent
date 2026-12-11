@@ -7,12 +7,14 @@ questionnaire, AzGovViz and the Azure review checklists evaluated with Resource 
 migration readiness layers, an AI-written analysis, and Word / PDF / HTML deliverables with a remediation project
 plan and a partner time and cost estimate. Read-only - it never changes Azure resources. No access to the tenant?
 It also assesses an existing AzGovViz export (output folder, zip or HTML report) and says what that evidence cannot
-cover ([details](versions/v2/README.md#without-access-to-the-tenant-azgovviz-export)).
+cover ([more...](versions/v2/README.md#without-access-to-the-tenant-azgovviz-export)).
 
 **[Read the current version's documentation](versions/v2/README.md)** ·
 **[Sample report (PDF)](versions/v2/docs/sample-report.pdf)** ·
 **[Sample report (Word)](versions/v2/docs/sample-report.docx)** ·
-**[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)**
+**[Sample report (html)](versions/v2/docs/sample-report.html)** ·
+**[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)** ·
+**[Sample questionnaire (Word)](versions/v2/docs/sample-questionnaire.docx)**
 
 ## Disclaimer
 
