@@ -12,7 +12,7 @@ cover ([more...](versions/v2/README.md#without-access-to-the-tenant-azgovviz-exp
 **[Read the current version's documentation](versions/v2/README.md)** ·
 **[Sample report (PDF)](versions/v2/docs/sample-report.pdf)** ·
 **[Sample report (Word)](versions/v2/docs/sample-report.docx)** ·
-**[Sample report (html)](versions/v2/docs/sample-report.html)** ·
+**[Sample report (HTML)](versions/v2/docs/sample-report.html)** ·
 **[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)** ·
 **[Sample questionnaire (Word)](versions/v2/docs/sample-questionnaire.docx)**
 
@@ -46,7 +46,7 @@ Each full assessment uses GitHub AI credits. For customer work, we recommend Cop
 ```bash
 copilot plugin marketplace add Azure-ClearLanding-Agent/azure-clearlanding-agent
 copilot plugin install azgovviz-assessment@azure-clearlanding-agent
-copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.1.0)
+copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.2.0)
 ```
 
 Then start `copilot` and run `/azgov-doctor <tenant-id>`. Prerequisites, permissions, sign-in and usage are in
@@ -69,7 +69,7 @@ The repository keeps every major version side by side; the marketplace publishes
 
 | Folder | Version | Status | What it adds |
 |---|---|---|---|
-| [`versions/v2`](versions/v2/README.md) | 2.1.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate; 2.1: assessment from an AzGovViz export without tenant access |
+| [`versions/v2`](versions/v2/README.md) | 2.2.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate; 2.1: assessment from an AzGovViz export without tenant access; 2.2: Azure Resource Manager EU data boundary requirement, maturity stages |
 | [`versions/v1`](versions/v1/README.md) | 1.1.0 | kept | AzGovViz + review checklists, scored findings, AI analysis, PDF and HTML report |
 
 A kept version can still be installed straight from its folder, for example
@@ -99,12 +99,12 @@ You can set the scope by telling the ClearLanding agent which checks to run and 
 | Category | Coverage |
 | --- | --- |
 | Checklists and service guides | Azure Landing Zone (ALZ) Review; Well-Architected Framework (WAF) Review; Azure Proactive Resiliency Library (APRL); AI Landing Zone Review; Azure OpenAI (Well-Architected service guide); Azure Machine Learning (Well-Architected service guide); Azure Migrate (Azure Catalyst) Readiness Review; Dr Migrate Readiness Review; Identity Review; Key Vault Review; Data Security Review; AKS Review; Azure Virtual Desktop Review; App Service Review; API Management Review; Azure Storage Review; Application Delivery Networking Review; Azure Front Door Review; Container Registry Security Review; SAP on Azure Review; Azure VMware Solution Design Review; Service Bus Review; Service Fabric Review; Multitenancy Review; Azure Local (Azure Stack HCI) Review; Azure Arc Review; Resiliency Review; Cost Optimization Review; Full WAF (WAF + APRL + service guides) |
-| Scripts, tools, and modules | Azure Governance Visualizer (AzGovViz); Dr Migrate, Azure Catalyst input |
-| Frameworks and baselines | Microsoft Cloud Adoption Framework (CAF) for Azure; Azure Well-Architected Framework (WAF); Sovereign Landing Zone (SLZ) Controls — L1, L2, L3; Microsoft cloud security benchmark; Sovereignty Baseline – Global Policies; Sovereignty Baseline – Confidential Policies; OWASP Top 10 for LLM Applications (2025); MITRE ATLAS; NIST AI Risk Management Framework |
+| Scripts, tools, and modules | Azure Governance Visualizer (AzGovViz); Azure Resource Graph (including Defender for Cloud and Azure Advisor); Azure Migrate (Azure Catalyst) projects. Dr Migrate is covered by its readiness checklist |
+| Frameworks and baselines | Microsoft Cloud Adoption Framework (CAF) for Azure; Azure Well-Architected Framework (WAF); Sovereign Landing Zone (SLZ) policy baselines: Sovereignty Baseline – Global Policies and Sovereignty Baseline – Confidential Policies; Microsoft cloud security benchmark; OWASP Top 10 for LLM Applications (2025); MITRE ATLAS; NIST AI Risk Management Framework |
 | Assessment layers and sovereignty targets | Azure Governance Assessment; Sovereignty readiness; AI security risks; Migration readiness; Sovereign Public Cloud; Sovereign Public Cloud with confidential computing; Sovereign Private Cloud on Azure Local readiness |
 | Design areas scored — Governance | Identity & Access; Resource Organization; Governance & Policy; Security; Network; Management & Monitoring; Reliability & Resiliency; Cost Management; Performance Efficiency |
 | Design areas reviewed — AI security | Identity and access; Network isolation and exfiltration; Data protection and residency; Threat protection and monitoring; Responsible AI and content safety; AI governance and lifecycle |
-| Regulations, standards, and compliance schemes validation | GDPR – EU General Data Protection Regulation; NIS2 – EU Network and Information Security Directive; DORA – EU Digital Operational Resilience Act; EU AI Act; EU Data Act; ENS – Esquema Nacional de Seguridad (Spain); HIPAA; EUCS – EU cybersecurity certification scheme for cloud services; BSI C5; SecNumCloud; ISO/IEC 27001; ISO/IEC 42001; SOC 2; PCI DSS; NIST Cybersecurity Framework 2.0 |
+| Regulations, standards, and compliance schemes (frame the findings; no compliance validation) | GDPR – EU General Data Protection Regulation; NIS2 – EU Network and Information Security Directive; DORA – EU Digital Operational Resilience Act; EU AI Act; EU Data Act; ENS – Esquema Nacional de Seguridad (Spain); HIPAA; EUCS – EU cybersecurity certification scheme for cloud services; BSI C5; SecNumCloud; ISO/IEC 27001; ISO/IEC 42001; SOC 2; PCI DSS; NIST Cybersecurity Framework 2.0 |
 | Geographic boundaries review | EU Data Boundary; European Economic Area; Specific countries only; No geographic restriction |
 
 ## Authors

@@ -234,17 +234,19 @@ def hbars(rows: List[Tuple[str, int]], top: int = 12, unit: str = "resources") -
 
 
 def glide_path(score: Optional[float]) -> str:
-    """Maturity staircase: five ordinal steps sized to their score band, marker at the tenant score."""
+    """Maturity staircase: five ordinal steps sized to their score band, marker at the tenant score.
+
+    The steps are called stages, not levels, so they are not read as Sovereign Landing Zone levels."""
     W, x0, x1, base = 700, 8, 692, 92
-    bands = [(0, 40, "L1", "Initial"), (40, 60, "L2", "Developing"), (60, 75, "L3", "Defined"),
-             (75, 90, "L4", "Managed"), (90, 100, "L5", "Optimized")]
+    bands = [(0, 40, "Stage 1", "Initial"), (40, 60, "Stage 2", "Developing"), (60, 75, "Stage 3", "Defined"),
+             (75, 90, "Stage 4", "Managed"), (90, 100, "Stage 5", "Optimized")]
     heights = [16, 28, 40, 52, 64]
 
     def x(v: float) -> float:
         return x0 + (x1 - x0) * v / 100
 
-    parts = [f'<svg class="glide" viewBox="0 0 {W} 150" role="img" aria-label="Maturity scale from level 1 '
-             f'Initial to level 5 Optimized; this tenant scores {fmt_score(score)}">']
+    parts = [f'<svg class="glide" viewBox="0 0 {W} 150" role="img" aria-label="Maturity scale from stage 1 '
+             f'Initial to stage 5 Optimized; this tenant scores {fmt_score(score)}">']
     for i, (lo, hi, lvl, name) in enumerate(bands):
         left, right = x(lo) + (1 if i else 0), x(hi) - (1 if i < 4 else 0)
         h = heights[i]
@@ -401,7 +403,7 @@ class Report:
       <div class="label">Governance maturity score</div>
       <div class="hero-num">{fmt_score(ov.get('score'))}<small>/ 100</small></div>
       {'<div class="small ink2"><b>Indicative</b> - from the evidence in the AzGovViz export only</div>' if self.coverage else ''}
-      <div class="hero-level">{esc(rating.get('name', 'Not assessed'))}<span class="lvl">LEVEL {esc(rating.get('level') or '–')} OF 5</span></div>
+      <div class="hero-level">{esc(rating.get('name', 'Not assessed'))}<span class="lvl">STAGE {esc(rating.get('level') or '–')} OF 5</span></div>
       <div class="ink2 small">{esc(rating.get('description', ''))}</div>
       {self.trend_line()}
     </div>
@@ -510,7 +512,7 @@ class Report:
         weakest = ", ".join(f"{d['name']} ({fmt_score(d['score'])})" for d in doms[:3])
         strongest = ", ".join(f"{d['name']} ({fmt_score(d['score'])})" for d in doms[-2:][::-1])
         top = [self.by_id[i] for i in (self.f.get("summary") or {}).get("topRisks", [])[:5] if i in self.by_id]
-        lines = [f"The tenant scores **{fmt_score(ov.get('score'))}/100**, which corresponds to maturity level "
+        lines = [f"The tenant scores **{fmt_score(ov.get('score'))}/100**, which corresponds to maturity stage "
                  f"**{ov.get('rating', {}).get('level')} – {ov.get('rating', {}).get('name')}**. "
                  f"{ov.get('rating', {}).get('description', '')}", ""]
         if weakest:
@@ -1206,7 +1208,7 @@ class Report:
         {steps}
         <li>Findings are scored by severity (high 3, medium 2, low 1; warnings earn half credit). Design-area scores blend tenant checks (60%)
         and checklist results (40%); the overall score is the mean of assessed design areas.</li>
-        <li>Maturity levels: Initial &lt;40, Developing 40–59, Defined 60–74, Managed 75–89, Optimized ≥90.</li>
+        <li>Maturity stages: Initial &lt;40, Developing 40–59, Defined 60–74, Managed 75–89, Optimized ≥90.</li>
       </ol></div>
     <div class="card pad"><h3>Run details</h3>
       <dl class="kv" style="margin-top:12px">
@@ -1307,7 +1309,7 @@ class Report:
     <div class="pc-score">
       <div class="label">Governance maturity score</div>
       <div class="pc-num">{fmt_score(ov.get('score'))}<small>/ 100</small></div>
-      <div class="pc-level"><span class="lvl">Level {esc(rating.get('level') or '–')} of 5</span>{esc(rating.get('name', 'Not assessed'))}
+      <div class="pc-level"><span class="lvl">Stage {esc(rating.get('level') or '–')} of 5</span>{esc(rating.get('name', 'Not assessed'))}
         <p>{esc(rating.get('description', ''))}</p></div>
       {self.trend_line()}
     </div>

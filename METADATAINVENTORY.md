@@ -45,16 +45,14 @@ ClearLanding reads **environment metadata**: control-plane configuration propert
 | 8 | Resource inventory | Resource types, names, IDs, regions, SKUs, tags | Resource Graph | R | Summarised | Possible, if names or tags contain people's names |
 | 9 | Resource configuration properties | Settings tested by ALZ / WAF / APRL / AKS checklist queries (encryption on/off, HTTPS only, diagnostics, zones, backup policy) | Resource Graph | R | Summarised | No |
 | 10 | Network configuration | VNets, address ranges, peerings, **public IP addresses**, NSG rules, firewall and service firewall allow-lists (including client IP rules), private endpoints | AzGovViz, Resource Graph | R | Summarised; on request | **Possible:** IP addresses in allow-lists or client IP rules can identify an administrator or a site. Not reduced by `--scrub-pii`. Also security-sensitive (attack surface) |
-| 11 | Monitoring configuration | Diagnostic settings, activity-log export, Log Analytics workspaces, alert rules (not the log records) | AzGovViz, Resource Graph | R | Summarised | Possible: alert action groups can contain e-mail addresses or phone numbers |
+| 11 | Monitoring configuration | Diagnostic settings, activity-log export, Log Analytics workspaces, alert rules (not the log records) | AzGovViz, Resource Graph | R | Summarised | No |
 | 12 | Advisor recommendations | Reliability, security, cost, performance | Resource Graph | R | Summarised | No |
 | 13 | Cost and budget settings | Budgets; consumption totals only with `--consumption` | AzGovViz | R | Summarised | No |
-| 14 | Sovereignty configuration | Approved regions, customer-managed keys / Managed HSM in use, Customer Lockbox, confidential VMs and containers, Azure Local and Arc estate | Resource Graph, ARM | R | Summarised | No |
+| 14 | Sovereignty configuration | Approved regions, customer-managed keys / Managed HSM in use, Customer Lockbox, the tenant's Azure Resource Manager data boundary (EU or Global), confidential VMs and containers, Azure Local and Arc estate | Resource Graph, ARM | R | Summarised | No |
 | 15 | AI estate configuration | Azure OpenAI / AI Services, AI Foundry, Machine Learning, AI Search, model deployments, network and identity settings | Resource Graph, AzGovViz | R | Summarised | No |
 | 16 | Migration tooling configuration | Azure Migrate (Azure Catalyst) projects, discovery sites, replication status | Resource Graph | R | Summarised | No |
 
-AI content filters, Prompt Shields and system prompts are not visible in Azure Resource Manager; the report marks them for manual review.
-
-*[Maintainers: confirm row 11 against the queries actually run. If action group receivers are not read, set it back to "No".]*
+This version does not read AI content-filter policies (including Prompt Shields), and system prompts are not visible in Azure Resource Manager; the report marks them for manual review.
 
 ## 2. Engagement inputs from the assessor
 

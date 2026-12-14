@@ -140,7 +140,7 @@ def build_report(rep: Any) -> Document:
     ov = rep.scores.get("overall") or {}
     rating = ov.get("rating") or {}
     doc.cover("Azure Governance Assessment", rep.tenant_name, _cover_lines(rep),
-              badge=(f"{fmt_score(ov.get('score'))} / 100", f"{rating.get('name', 'Not assessed')} · level "
+              badge=(f"{fmt_score(ov.get('score'))} / 100", f"{rating.get('name', 'Not assessed')} · stage "
                      f"{rating.get('level') or '–'} of 5", score_fill(ov.get("score"))),
               note=("Assessed from an AzGovViz export without access to the tenant: scores cover that evidence only "
                     "(see Evidence coverage). " if rep.coverage else
@@ -212,7 +212,8 @@ def _report_scope(doc: Document, rep: Any) -> None:
 def _report_scores(doc: Document, rep: Any) -> None:
     doc.heading("Scores by design area", 1)
     doc.paragraph("Each score blends tenant-level governance checks (60%) with Azure review-checklist results (40%), "
-                  "weighted by severity. Levels: Initial < 40 ≤ Developing < 60 ≤ Defined < 75 ≤ Managed < 90 ≤ Optimized.")
+                  "weighted by severity. Maturity stages: Initial < 40 ≤ Developing < 60 ≤ Defined < 75 ≤ Managed < 90 "
+                  "≤ Optimized.")
     rows = []
     for d in rep.scores.get("domains", []):
         c = d["checks"]

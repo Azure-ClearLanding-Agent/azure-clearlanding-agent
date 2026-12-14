@@ -295,6 +295,7 @@ MISSING = {
     "sov_keyVaultSku": "Key Vault SKUs (Standard / Premium)",
     "sov_aksPools": "AKS node pools (sizes and runtimes)",
     "sov_lockbox": "the Customer Lockbox tenant setting",
+    "sov_dataBoundary": "the Azure Resource Manager data boundary of the tenant",
     "ai_workspaces": "AI Foundry hub and Machine Learning workspace settings",
     "ai_search": "AI Search service settings",
     "ai_policyStates": "policy compliance of AI resources",

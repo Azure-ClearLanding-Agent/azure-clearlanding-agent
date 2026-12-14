@@ -212,6 +212,8 @@ def layer_inventory() -> dict:
         "sov_keyVaultSku": [{"n": 3, "premium": 1}],
         "sov_aksPools": [{"id": f"/subscriptions/{s1}/aks1", "size": "Standard_D4s_v5", "runtime": "OCIContainer"}],
         "sov_lockbox": {"isOptedIn": False},
+        "sov_dataBoundary": {"id": f"/providers/Microsoft.Resources/dataBoundaries/{TENANT}", "name": TENANT,
+                             "properties": {"dataBoundary": "Global", "provisioningState": "Succeeded"}},
         "ai_accounts": [
             {"id": acc + "oai-prod", "name": "oai-prod", "kind": "OpenAI", "location": "swedencentral", "sku": "S0",
              "publicNetworkAccess": "Disabled", "defaultAction": "Deny", "privateEndpoints": 1, "disableLocalAuth": True,

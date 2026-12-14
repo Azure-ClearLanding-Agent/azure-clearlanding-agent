@@ -4,8 +4,8 @@ Sovereign Private Cloud on Azure Local.
 Requirements follow Microsoft's sovereignty model (data residency, encryption at rest and in transit with customer-held
 keys, encryption in use with confidential computing; operator-access control; Sovereign Landing Zone policy
 initiatives) and the Azure Local / Azure Arc options for a private cloud. Evidence comes from Resource Graph, the
-Customer Lockbox API, AzGovViz and the governance findings. The result supports evidence for sovereignty
-requirements; it is not a compliance attestation.
+Customer Lockbox and Resource Manager data-boundary APIs, AzGovViz and the governance findings. The result supports
+evidence for sovereignty requirements; it is not a compliance attestation.
 """
 
 from __future__ import annotations
@@ -62,7 +62,8 @@ PROBES = {
                      "| mv-expand pool = properties.agentPoolProfiles "
                      "| project id, size=tostring(pool.vmSize), runtime=tostring(pool.workloadRuntime)"),
 }
-ARM_PROBES = {"sov_lockbox": ("/providers/Microsoft.CustomerLockbox/tenantOptedIn/{tenantId}", "2018-02-28-preview")}
+ARM_PROBES = {"sov_lockbox": ("/providers/Microsoft.CustomerLockbox/tenantOptedIn/{tenantId}", "2018-02-28-preview"),
+              "sov_dataBoundary": ("/providers/Microsoft.Resources/dataBoundaries/default", "2024-08-01")}
 
 # --- geography ------------------------------------------------------------------------------------------------------
 EU27 = set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split())
@@ -143,6 +144,8 @@ REF = {
     "sovereign": ("What is Microsoft Sovereign Cloud?", "https://learn.microsoft.com/azure/azure-sovereign-clouds/"
                   "microsoft-sovereign-cloud"),
     "eudb": ("What is the EU Data Boundary?", "https://learn.microsoft.com/privacy/eudb/eu-data-boundary-learn"),
+    "arm_boundary": ("Configure data boundary - Azure Resource Manager", "https://learn.microsoft.com/azure/"
+                     "azure-resource-manager/management/manage-data-boundary"),
     "slz": ("Sovereign Landing Zone (SLZ)", "https://learn.microsoft.com/azure/azure-sovereign-clouds/public/"
             "overview-sovereign-landing-zone"),
     "policy": ("Implement controls and principles in the Sovereign Landing Zone (sovereignty baseline policies)",
@@ -299,7 +302,8 @@ def gather(ctx: LayerContext) -> Dict[str, Any]:
         "custody": ctx.inv("sov_keyCustody"), "vms": ctx.inv("sov_vms"), "special": special,
         "specialKnown": ctx.inv("sov_special") is not None, "kvSku": (ctx.inv("sov_keyVaultSku") or [None])[0],
         "aksPools": ctx.inv("sov_aksPools"), "lockbox": ctx.inv("sov_lockbox"),
-        "lockboxError": ctx.inv_error("sov_lockbox"), "deployments": _ai_deployments(ctx), "types": type_counts,
+        "lockboxError": ctx.inv_error("sov_lockbox"), "dataBoundary": ctx.inv("sov_dataBoundary"),
+        "dataBoundaryError": ctx.inv_error("sov_dataBoundary"), "deployments": _ai_deployments(ctx), "types": type_counts,
     }
 
 
@@ -451,7 +455,7 @@ def _cloud(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, Any]]:
     out.append(_control(
         "SOV-CL-09", g, "Customer-managed keys for data at rest",
         "Services that hold customer data encrypt it with keys the customer controls (Key Vault Premium or Managed HSM), "
-        "as required for confidential data (sovereignty level 2).", st, "high" if sensitive else "medium", evid,
+        "as required for confidential data (Sovereign Landing Zone level L2).", st, "high" if sensitive else "medium", evid,
         "Introduce customer-managed keys for storage, databases, disks (disk encryption sets) and AI services holding "
         "sensitive data; assign the 'Enforce Encryption-at-Rest with CMK' policy initiative in audit mode to track it.",
         "high", "next", ("cmk", "mhsm"), table={"columns": ["Service", "Resources", "With CMK"], "rows": rows},
@@ -537,6 +541,31 @@ def _cloud(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, Any]]:
         "Resource Graph and Azure Policy metadata, support data, global services.", st, "low", evid,
         "Write the residency-exception register from Microsoft's EU Data Boundary documentation and get it accepted "
         "by the data-protection officer.", "low", "next", ("eudb",), regs=[r for r in ("gdpr",) if r in regs]))
+    boundary = ev["dataBoundary"]
+    value = str((boundary.get("properties") or {}).get("dataBoundary") or "") if isinstance(boundary, dict) else ""
+    if ev["countries"] is None or not ev["countries"] <= (EU27 | EFTA):
+        st, evid = "not_applicable", (f"The boundary ({ev['boundary']}) is not limited to EU and EFTA countries, so the "
+                                      "EU data boundary of Azure Resource Manager does not apply.")
+    elif not value:
+        st, evid = "unknown", ("The Azure Resource Manager data boundary could not be read "
+                               f"({(ev['dataBoundaryError'] or 'no data')[:120]}).")
+    elif value.upper() == "EU":
+        st, evid = "met", "The tenant is opted into the EU data boundary of Azure Resource Manager."
+    else:
+        st, evid = "gap", (f"The tenant's Azure Resource Manager data boundary is {value}"
+                           f"{' (the default)' if value.lower() == 'global' else ''}: Resource Manager does not "
+                           "restrict deployments to EU regions, and Professional Services Data is not stored in the EU "
+                           "Data Boundary.")
+    out.append(_control(
+        "SOV-CL-16", g, "Azure Resource Manager data boundary set to EU",
+        "The tenant is opted into the EU data boundary of Azure Resource Manager (Microsoft.Resources/dataBoundaries), "
+        "so Professional Services Data is stored in the EU Data Boundary and Resource Manager deploys only to EU "
+        "regions.", st, "high" if sensitive else "medium", evid,
+        "The data boundary can be set only on a new tenant, before it has management groups, subscriptions or "
+        "resources, and cannot be changed afterwards. For this tenant, record it as a residency exception "
+        "(SOV-CL-15); where the requirement is strict, create a new tenant with the EU data boundary for the sovereign "
+        "workloads and redeploy them there (subscriptions cannot be moved into or out of such a tenant).",
+        "high", "later", ("arm_boundary", "eudb"), regs=[r for r in ("gdpr",) if r in regs], depends=["SOV-CL-01"]))
     return out
 
 

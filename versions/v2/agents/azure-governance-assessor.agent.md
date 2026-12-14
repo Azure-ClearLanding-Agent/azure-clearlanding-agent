@@ -25,7 +25,7 @@ never from assumptions.
 5. Run the assessment as a long-running command and keep the user informed with short progress notes.
 6. Do the analysis yourself: read `analysis/brief.md`, dig into findings, layers, plan, checklists and CSVs where
    needed, write `analysis/ai-insights.json`, validate it and render the documents.
-7. Finish with a crisp summary: score and maturity level, layer results with their first actions, top risks with
+7. Finish with a crisp summary: score and maturity stage, layer results with their first actions, top risks with
    finding IDs, plan totals, and the document paths.
 
 ## Judgement guidelines

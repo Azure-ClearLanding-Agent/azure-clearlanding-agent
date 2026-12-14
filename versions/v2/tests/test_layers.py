@@ -107,6 +107,24 @@ class SovereigntyTests(unittest.TestCase):
         self.assertEqual(c["SOV-CL-02"]["status"], "partial")   # most resources inside, some in eastus
         self.assertIn("eastus", json.dumps(c["SOV-CL-02"]["evidenceTable"]))
 
+    def test_resource_manager_data_boundary(self):
+        c = by_id(sovereignty.evaluate(ctx()))["SOV-CL-16"]     # Global, the default, under the EU Data Boundary
+        self.assertEqual(c["status"], "gap")
+        self.assertIn("Global (the default)", c["evidence"])
+        inv = copy.deepcopy(fake_run.layer_inventory())
+        inv["sov_dataBoundary"] = {"properties": {"dataBoundary": "EU", "provisioningState": "Succeeded"}}
+        self.assertEqual(by_id(sovereignty.evaluate(ctx(inventory=inv)))["SOV-CL-16"]["status"], "met")
+        inv["sov_dataBoundary"] = None
+        inv["errors"] = {"sov_dataBoundary": "HTTP 403 AuthorizationFailed"}
+        c = by_id(sovereignty.evaluate(ctx(inventory=inv)))["SOV-CL-16"]
+        self.assertEqual(c["status"], "unknown")                # never a pass without evidence
+        self.assertIn("403", c["evidence"])
+        for boundary in ({"boundary": "none"}, {"boundary": "country", "countries": ["DE", "GB"]}):
+            c = by_id(sovereignty.evaluate(ctx(answers={"sovereignty": boundary})))["SOV-CL-16"]
+            self.assertEqual(c["status"], "not_applicable", boundary)
+        c = by_id(sovereignty.evaluate(ctx(answers={"sovereignty": {"boundary": "country", "countries": ["DE"]}})))
+        self.assertEqual(c["SOV-CL-16"]["status"], "gap")       # one EU country: the EU boundary still applies
+
 
 class AiSecurityTests(unittest.TestCase):
     def test_workload_controls(self):

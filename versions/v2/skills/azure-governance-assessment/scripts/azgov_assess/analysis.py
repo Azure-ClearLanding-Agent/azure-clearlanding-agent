@@ -291,7 +291,7 @@ def brief_markdown(result: Dict[str, Any], max_findings: int = 60, layers: Optio
                  "; review-checklists "
                  f"{((src['checklists'].get('source') or {}).get('commit') or '')[:7] or ('yes' if src['checklists']['available'] else 'no')}")
     lines.append(f"- Overall score: **{sc['overall']['score']}** / 100 - maturity "
-                 f"**{sc['overall']['rating']['name']}** (level {sc['overall']['rating']['level']})")
+                 f"**{sc['overall']['rating']['name']}** (stage {sc['overall']['rating']['level']} of 5)")
     lines.append("")
     if coverage:
         from .offline import coverage_sentence

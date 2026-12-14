@@ -162,7 +162,7 @@ Fix every validation error before rendering (unknown finding IDs, unknown layer 
 
 ### Step 6 - Present the result
 
-Reply with: overall score and maturity level; each layer's score and its first two actions (for sovereignty:
+Reply with: overall score and maturity stage; each layer's score and its first two actions (for sovereignty:
 per selected target); the three to five most important risks (one line each, with finding IDs); the plan
 totals (work packages, partner days, estimate incl. contingency, weeks); and the absolute paths of the
 documents (`report` prints one path per line: Word report, Word plan, Word questionnaire, PDF, HTML).

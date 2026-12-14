@@ -15,5 +15,5 @@ Arguments from the user (may be empty): $ARGUMENTS
 3. Confirm scope and options, run `doctor`, handle sign-in, then run the assessment with `--intake`.
 4. Write the AI analysis (`analysis/ai-insights.json`, including layer commentary and the plan summary),
    validate it, render the documents.
-5. Summarise the score, maturity level, each layer's result and first actions, top risks (with finding IDs),
+5. Summarise the score, maturity stage, each layer's result and first actions, top risks (with finding IDs),
    the plan totals and the paths of the Word documents (and PDF / HTML).

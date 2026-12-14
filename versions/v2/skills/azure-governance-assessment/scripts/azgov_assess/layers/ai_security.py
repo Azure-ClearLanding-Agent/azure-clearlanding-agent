@@ -743,8 +743,8 @@ def evaluate(ctx: LayerContext) -> Dict[str, Any]:
         "The risk register rates each OWASP Top 10 for LLM Applications (2025) risk: likelihood from the exposure "
         "found (public endpoints, keys, gateway, agents, retrieval stores), impact from the data classification in "
         "the questionnaire, residual risk from the share of mapped controls that are met.",
-        "Content filters, Prompt Shields, system prompts, agent permissions and AI processes are not visible in Azure "
-        "Resource Manager; they are marked for manual review.",
+        "Content-filter policies (including Prompt Shields) are not read by this version, and system prompts, agent "
+        "permissions and AI processes are not visible in Azure Resource Manager; they are marked for manual review.",
     ]
     if "eu_ai_act" in frameworks:
         notes.append("EU AI Act article references indicate where a control supports an obligation; the risk class "

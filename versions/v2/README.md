@@ -28,7 +28,8 @@ copilot> /azgov-assess <tenant-id>
 ![Report preview (synthetic demo tenant)](docs/report-preview.png)
 
 **[Sample report (PDF)](docs/sample-report.pdf)** · **[Sample report (Word)](docs/sample-report.docx)** ·
-**[Sample remediation plan (Word)](docs/sample-remediation-plan.docx)** – a synthetic demo tenant (no real data);
+**[Sample report (HTML)](docs/sample-report.html)** · **[Sample remediation plan (Word)](docs/sample-remediation-plan.docx)** ·
+**[Sample questionnaire (Word)](docs/sample-questionnaire.docx)** – a synthetic demo tenant (no real data);
 the narrative was written by the AI analysis step from the run's evidence.
 
 ## What you get
@@ -36,9 +37,9 @@ the narrative was written by the AI analysis step from the run's evidence.
 | | |
 |---|---|
 | **Questionnaire** | Asked at the start: regulations and frameworks (GDPR, NIS2, DORA, EU AI Act, BSI C5, SecNumCloud, ISO 27001, …), data classification, which layers, sovereign target and boundary, AI risk frameworks, migration tools, which checklists, output formats and documents, currency, partner day rates and contingency. Also available as a Word form to send to a customer. |
-| **Executive summary** | Maturity score (0–100) on a five-level scale, AI-written narrative framed by the regulations you selected, severity tiles, layer scores and the plan totals. |
+| **Executive summary** | Maturity score (0–100) on a five-stage scale, AI-written narrative framed by the regulations you selected, severity tiles, layer scores and the plan totals. |
 | **Nine design areas** | Identity & access, resource organization, governance & policy, security, network, management & monitoring, reliability, cost, performance – each scored from tenant checks (60%) and checklist results (40%). |
-| **Sovereignty readiness** | What to do to become sovereign on each target: **Sovereign Public Cloud** (15 requirements: data boundary and approved regions, Sovereignty Baseline policies, Customer Lockbox, customer-managed keys / Managed HSM, logging), **with confidential computing** (9: confidential VMs and containers, attestation, secure key release) and **Sovereign Private Cloud on Azure Local** (10: Azure Local and Arc estate, connectivity, and which of your workloads have a local equivalent). Requirements evaluated against the tenant, ordered actions per target. |
+| **Sovereignty readiness** | What to do to become sovereign on each target: **Sovereign Public Cloud** (16 requirements: data boundary and approved regions, the Azure Resource Manager EU data boundary, Sovereignty Baseline policies, Customer Lockbox, customer-managed keys / Managed HSM, logging), **with confidential computing** (9: confidential VMs and containers, attestation, secure key release) and **Sovereign Private Cloud on Azure Local** (10: Azure Local and Arc estate, connectivity, and which of your workloads have a local equivalent). Requirements evaluated against the tenant, ordered actions per target. |
 | **AI security risks** | The AI estate (Azure OpenAI / AI Services, AI Foundry, Machine Learning, AI Search, model deployments from AzGovViz Model Deployment Insights) and 24 controls in six families (identity, network, data and residency, threat protection, responsible AI, governance), each traced to items of the review-checklists **AI Landing Zone** checklist (the Excel `ai_lz_checklist`) and the Azure OpenAI / Azure ML service guides. An **AI risk register** rates the ten OWASP Top 10 for LLM Applications (2025) risks – likelihood from the exposure found, impact from the data classification, residual risk from the controls in place – with MITRE ATLAS techniques (plus NIST AI RMF / EU AI Act mappings if selected). |
 | **Migration readiness** | The plugin's **Azure Migrate (Azure Catalyst)** and **Dr Migrate** readiness checklists (35 + 17 items in the review-checklists format, 13 with Resource Graph queries), eight landing-zone prerequisites taken from the governance findings, and the migration tooling found in the tenant (projects, discovery sites, replication). |
 | **Top risks + roadmap** | Prioritised by business risk, sequenced Now / Next / Later, every item linked to evidence. |
@@ -96,7 +97,7 @@ Installed it from the earlier repository `kloba/azgovviz-assessment-plugin`? Tha
 ### 3. Check the installation
 
 ```bash
-copilot plugin list                 # -> azgovviz-assessment@azure-clearlanding-agent (v2.1.0)
+copilot plugin list                 # -> azgovviz-assessment@azure-clearlanding-agent (v2.2.0)
 copilot                             # start a session (plugins load at start-up), then:
 > /azgov-doctor <tenant-id>         # Python, PowerShell 7, modules, GitHub access, Azure sign-in and permissions
 ```
@@ -289,7 +290,7 @@ while the published query still has the defect, and the report lists every corre
 
 Severity weights high 3 / medium 2 / low 1 (warnings earn half credit). Design-area score = 60% tenant
 checks + 40% checklist items (each checklist GUID counted once). Overall = mean of assessed design areas.
-Levels: Initial < 40 ≤ Developing < 60 ≤ Defined < 75 ≤ Managed < 90 ≤ Optimized.
+Maturity stages: Initial < 40 ≤ Developing < 60 ≤ Defined < 75 ≤ Managed < 90 ≤ Optimized.
 
 ### Trend against an earlier run
 
