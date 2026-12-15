@@ -160,6 +160,25 @@ class AiSecurityTests(unittest.TestCase):
         res = ai_security.evaluate(ctx(answers={"regulations": ["eu_ai_act"]}))
         self.assertTrue(any("eu_ai_act" in c["frameworks"] for c in res["controls"]))
 
+    def test_model_endpoints(self):
+        inv = copy.deepcopy(fake_run.layer_inventory())
+        hub = inv["ai_workspaces"][0]["id"]
+        inv["ai_workspaces"][0]["publicNetworkAccess"] = "Disabled"
+        inv["ai_endpoints"] = [
+            {"id": hub + "/onlineEndpoints/scoring", "name": "scoring", "authMode": "Key", "publicNetworkAccess": "Enabled"},
+            {"id": hub + "/onlineEndpoints/chat", "name": "chat", "authMode": "AADToken", "publicNetworkAccess": "Disabled"},
+            {"id": hub + "/serverlessEndpoints/llama", "name": "llama", "authMode": "Key", "publicNetworkAccess": ""}]
+        c = by_id(ai_security.evaluate(ctx(inventory=inv)))["AIS-25"]
+        self.assertEqual(c["status"], "partial")                # only 'chat' is private and keyless
+        self.assertIn("1 of 3", c["evidence"])
+        self.assertIn("key authentication: 2, public network access: 1", c["evidence"])
+        rows = {r[0]: r for r in c["evidenceTable"]["rows"]}
+        self.assertEqual(rows["llama"][1:], ["serverless API", "Key", "disabled"])  # follows its workspace
+        inv.pop("ai_endpoints")
+        self.assertEqual(by_id(ai_security.evaluate(ctx(inventory=inv)))["AIS-25"]["status"], "unknown")
+        inv["typeCountMap"] = {"microsoft.machinelearningservices/workspaces": 1}
+        self.assertEqual(by_id(ai_security.evaluate(ctx(inventory=inv)))["AIS-25"]["status"], "not_applicable")
+
     def test_no_ai_resources(self):
         inv = copy.deepcopy(fake_run.layer_inventory())
         inv.update({"ai_accounts": [], "ai_workspaces": [], "ai_search": []})
@@ -167,6 +186,7 @@ class AiSecurityTests(unittest.TestCase):
         c = by_id(res)
         self.assertEqual(c["AIS-01"]["status"], "not_applicable")
         self.assertEqual(c["AIS-16"]["status"], "not_applicable")
+        self.assertEqual(c["AIS-25"]["status"], "not_applicable")    # no workspaces, so no model endpoints
         self.assertEqual(c["AIS-21"]["status"], "manual")      # prepare the register before the first workload
         self.assertEqual(res["extra"]["riskRegister"], [])
         self.assertIn("No Azure OpenAI", res["summary"])

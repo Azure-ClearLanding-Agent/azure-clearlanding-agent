@@ -123,6 +123,8 @@ def score_domains(findings: Iterable[Dict[str, Any]], checklist_results: Optiona
 
     seen_guids = set()
     for cl in (checklist_results or {}).get("checklists", []):
+        if cl.get("custom"):  # a checklist of your own is reported, not scored: scores stay comparable across tenants
+            continue
         for item in cl.get("items", []):
             credit = _item_credit(item)
             if credit is None:

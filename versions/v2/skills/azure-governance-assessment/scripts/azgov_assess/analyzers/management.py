@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from typing import List
 
 from ..analysis import Finding, analyzer, evidence
 from .common import ALZ, ref, short_id
 
 DOMAIN = "management"
+RETIREMENT = re.compile(r"(?i)\bretir|end of (life|support)|deprecat")
 REF_ACTIVITY = ref("Create diagnostic settings for the activity log",
                    "/azure/azure-monitor/essentials/activity-log?tabs=powershell#send-to-log-analytics-workspace")
 REF_LA = ref("Design a Log Analytics workspace architecture", "/azure/azure-monitor/logs/workspace-design")
@@ -15,6 +17,8 @@ REF_SH = ref("Create Service Health alerts", "/azure/service-health/alerts-activ
 REF_AMBA = ref("Azure Monitor Baseline Alerts (AMBA) for ALZ", "https://azure.github.io/azure-monitor-baseline-alerts/patterns/alz/")
 REF_LOCKS = ref("Lock your resources", "/azure/azure-resource-manager/management/lock-resources")
 REF_BACKUP = ref("Azure Backup overview", "/azure/backup/backup-overview")
+REF_RETIRE = ref("Plan migrations for Azure service retirements (Azure Advisor)",
+                 "/azure/advisor/advisor-how-to-plan-migration-workloads-service-retirement")
 
 
 @analyzer
@@ -109,4 +113,26 @@ def management_findings(ctx) -> List[Finding]:
             evidence=evidence(["VM", "Subscription", "Region", "Power state"],
                               [[v.get("name"), ctx.sub_name(v.get("subscriptionId")), v.get("location"), v.get("power")] for v in unprotected]),
             references=[REF_BACKUP], source="Resource Graph", effort="medium", alz=[ALZ["backup"]]))
+
+    # MGT-006 retirement and upgrade notices (Advisor subcategory ServiceUpgradeAndRetirement; older inventories
+    # have no subcategory, so the recommendation text decides there)
+    adv = ctx.inv("advisor")
+    if adv is not None:
+        retiring = [a for a in adv if (a.get("subCategory") or "").lower() == "serviceupgradeandretirement"
+                    or (not a.get("subCategory") and RETIREMENT.search(a.get("problem") or ""))]
+        n = sum(int(a.get("resources") or 0) for a in retiring)
+        out.append(Finding(
+            "MGT-006", DOMAIN, "Service retirements and required upgrades planned", "medium",
+            "warn" if retiring else "pass",
+            f"{n} resources are affected by {len(retiring)} Azure service retirement or upgrade notices." if retiring
+            else "No open Azure Advisor service retirement or upgrade notices.",
+            details="Azure Advisor flags resources that use a service, SKU or feature Microsoft is retiring (for example "
+                    "basic SKUs, previous VM sizes or old API and runtime versions). They stop working or are migrated "
+                    "automatically on the retirement date.",
+            recommendation="Review the Service Upgrade and Retirement recommendations in Azure Advisor (or the Azure "
+                           "Services Retirement workbook), give each one an owner and plan the migration well before "
+                           "the retirement date.",
+            evidence=evidence(["Recommendation", "Resource type", "Resources"],
+                              [[a.get("problem"), a.get("impactedType"), int(a.get("resources") or 0)] for a in retiring]),
+            references=[REF_RETIRE], source="Resource Graph advisorresources", effort="medium"))
     return out

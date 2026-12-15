@@ -238,6 +238,18 @@ class ImportCommandTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         return newest_run(self.out)
 
+    def test_custom_checklist(self):
+        isv = self.tmp / "isv.json"
+        isv.write_text(json.dumps({"metadata": {"name": "ISV prerequisites"}, "items": [
+            {"id": "ISV-01", "text": "Key vaults use RBAC", "severity": "High",
+             "graph": "resources | where type =~ 'microsoft.keyvault/vaults' "
+                      "| project id, compliant = tobool(properties.enableRbacAuthorization)"}]}), encoding="utf-8")
+        run = self._import(export_folder(self.tmp).parent, "--layers", "none", "--custom-checklist", str(isv))
+        self.assertTrue((run / "checklists" / "custom" / "custom_isv.json").exists())  # kept with the run
+        c = util.read_json(run / "checklists" / "results.json")["checklists"][0]
+        self.assertEqual((c["key"], c["title"], c.get("custom")), ("custom_isv", "ISV prerequisites (custom)", True))
+        self.assertIn(c["items"][0]["status"], ("needs_access", "not_applicable"))  # no queries without tenant access
+
     def test_output_folder(self):
         run = self._import(export_folder(self.tmp).parent, "--layers", "sovereignty,ai_security",
                            "--tenant-name", "Contoso")

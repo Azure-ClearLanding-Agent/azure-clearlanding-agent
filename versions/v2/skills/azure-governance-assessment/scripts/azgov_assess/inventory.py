@@ -53,8 +53,9 @@ QUERIES: Dict[str, str] = {
         "| extend category=tostring(properties.category), impact=tostring(properties.impact), "
         "problem=tostring(properties.shortDescription.problem), "
         "solution=tostring(properties.shortDescription.solution), "
-        "impactedType=tostring(properties.impactedField) "
-        "| summarize resources=count() by category, impact, problem, solution, impactedType "
+        "impactedType=tostring(properties.impactedField), "
+        "subCategory=tostring(properties.extendedProperties.recommendationSubCategory) "
+        "| summarize resources=count() by category, impact, problem, solution, impactedType, subCategory "
         "| order by resources desc"),
     # one row: a resource counts as non-compliant if any of its policy states is NonCompliant
     "policyStates": (

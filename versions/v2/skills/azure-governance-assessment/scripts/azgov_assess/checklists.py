@@ -20,6 +20,7 @@ import re
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -551,8 +552,34 @@ def _http_get(url: str, timeout: float = 60) -> bytes:
         return resp.read()
 
 
+CUSTOM_PREFIX = "custom_"
+
+
+def load_custom(path: Path) -> Dict[str, Any]:
+    """A checklist of your own (for example an ISV's requirements) in the review-checklists JSON format:
+    {"metadata": {"name": ...}, "items": [{"text", "category", "severity", "graph"?, ...}]}. A `graph` query must
+    return one row per resource with an `id` and a `compliant` column (true/1 when the resource meets the item), like
+    the official checklists; items without a query are listed for manual review. Items without a guid get a stable
+    one."""
+    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list) or not data["items"]:
+        raise ValueError(f"{path}: expected an object with a non-empty 'items' list (review-checklists format)")
+    for n, item in enumerate(data["items"], 1):
+        if not isinstance(item, dict) or not str(item.get("text") or "").strip():
+            raise ValueError(f"{path}: item {n} needs a 'text'")
+        if item.get("graph") is not None and not isinstance(item["graph"], str):
+            raise ValueError(f"{path}: item {n}: 'graph' must be a Resource Graph query (string)")
+        item.setdefault("guid", str(uuid.uuid5(uuid.NAMESPACE_URL, f"custom:{Path(path).name}:"
+                                                                    f"{item.get('id') or item['text']}")))
+    if not isinstance(data.get("metadata"), dict):
+        data["metadata"] = {}
+    data["metadata"].setdefault("name", Path(path).stem)
+    return data
+
+
 class ChecklistSource:
-    """Resolves checklist files from a local clone (--checklists-path) or GitHub (cached)."""
+    """Resolves checklist files from a local clone (--checklists-path) or GitHub (cached), plus checklists of your
+    own registered with `add_custom`."""
 
     def __init__(self, ref: str = "main", local_path: Optional[str] = None, max_age_hours: float = 24):
         self.ref = ref
@@ -561,6 +588,18 @@ class ChecklistSource:
         self.max_age = max_age_hours * 3600
         self.commit: Optional[str] = None
         self.commit_date: Optional[str] = None
+        self.custom: Dict[str, Path] = {}
+
+    def add_custom(self, path: str) -> str:
+        """Validate a checklist file of your own and return the key it is evaluated under (custom_<file name>)."""
+        p = Path(path).expanduser().resolve()
+        load_custom(p)
+        base = key = CUSTOM_PREFIX + (re.sub(r"^custom[-_.]+", "", util.slug(p.stem)) or "checklist")
+        n = 2
+        while key in self.custom and self.custom[key] != p:
+            key, n = f"{base}-{n}", n + 1
+        self.custom[key] = p
+        return key
 
     def resolve_commit(self) -> None:
         if self.local:
@@ -585,6 +624,8 @@ class ChecklistSource:
             self.commit, self.commit_date = meta.get("sha"), meta.get("date")
 
     def path_for(self, key: str) -> str:
+        if key in self.custom:
+            return str(self.custom[key])
         if key in CATALOG:
             return CATALOG[key].get("path") or f"bundled/{CATALOG[key]['bundled']}"
         if key.endswith(".json"):
@@ -592,6 +633,8 @@ class ChecklistSource:
         return f"checklists/{key}_checklist.en.json"
 
     def load(self, key: str) -> Dict[str, Any]:
+        if key in self.custom:
+            return load_custom(self.custom[key])
         bundled = CATALOG.get(key, {}).get("bundled")
         if bundled:  # versioned with the plugin, never downloaded
             return json.loads((BUNDLED_DIR / bundled).read_text(encoding="utf-8-sig"))
@@ -937,10 +980,13 @@ class ChecklistEvaluator:
                     base.update({"automated": True, "query": q, "durationSec": round(elapsed, 2),
                                  **evaluate_rows(item, q, rows, self.type_counts, truncated)})
             items_out.append(base)
+        custom = key in getattr(self.source, "custom", {})
         return {
             "key": key,
-            "title": CATALOG.get(key, {}).get("title") or meta.get("name") or key,
+            "title": f"{meta.get('name') or key} (custom)" if custom else
+            CATALOG.get(key, {}).get("title") or meta.get("name") or key,
             "name": meta.get("name") or key,
+            **({"custom": True} if custom else {}),
             "state": meta.get("state"),
             "timestamp": meta.get("timestamp"),
             "bundled": bool(CATALOG.get(key, {}).get("bundled")),

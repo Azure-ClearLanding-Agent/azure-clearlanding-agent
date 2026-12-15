@@ -38,6 +38,11 @@ PROBES = {
         "publicNetworkAccess=tostring(properties.publicNetworkAccess), disableLocalAuth=tobool(properties.disableLocalAuth), "
         "privateEndpoints=array_length(properties.privateEndpointConnections), "
         "cmk=tostring(properties.encryptionWithCmk.enforcement), subscriptionId"),
+    "ai_endpoints": (
+        "resources | where type in~ ('microsoft.machinelearningservices/workspaces/onlineendpoints',"
+        "'microsoft.machinelearningservices/workspaces/serverlessendpoints') | project id, name, type=tolower(type), "
+        "authMode=tostring(properties.authMode), publicNetworkAccess=tostring(properties.publicNetworkAccess), "
+        "subscriptionId"),
     "ai_related": ("resources | where type in~ ('microsoft.apimanagement/service','microsoft.purview/accounts',"
                    "'microsoft.botservice/botservices') | summarize n=count() by type=tolower(type)"),
     "ai_policyStates": (
@@ -100,6 +105,12 @@ REF = {
     "search": ("Security in Azure AI Search", "https://learn.microsoft.com/azure/search/search-security-built-in"),
     "mlnet": ("Managed network isolation for Azure Machine Learning", "https://learn.microsoft.com/azure/"
               "machine-learning/how-to-managed-network"),
+    "endpoints": ("Network isolation with managed online endpoints", "https://learn.microsoft.com/azure/"
+                  "machine-learning/concept-secure-online-endpoint"),
+    "endpoint_auth": ("Authenticate clients for online endpoints", "https://learn.microsoft.com/azure/"
+                      "machine-learning/how-to-authenticate-online-endpoint"),
+    "serverless": ("Deploy models as serverless API deployments", "https://learn.microsoft.com/azure/"
+                   "machine-learning/how-to-deploy-models-serverless"),
     "redteam": ("Planning red teaming for large language models", "https://learn.microsoft.com/azure/foundry/"
                 "openai/concepts/red-teaming"),
     "owasp": ("OWASP Top 10 for LLM Applications 2025", "https://genai.owasp.org/llm-top-10/"),
@@ -186,9 +197,38 @@ def gather(ctx: LayerContext) -> Dict[str, Any]:
               and (p.get("tier") or "").lower() == "standard" and not p.get("deprecated")}
         defender = (len(on & subs_with_ai), len(subs_with_ai))
     return {"accounts": accounts, "generative": gen, "workspaces": ctx.inv("ai_workspaces"),
-            "search": ctx.inv("ai_search"), "related": related, "relatedKnown": ctx.inv("ai_related") is not None,
+            "search": ctx.inv("ai_search"), "endpoints": _endpoints(ctx), "related": related,
+            "relatedKnown": ctx.inv("ai_related") is not None,
             "deployments": deployments, "defender": defender, "policyStates": ctx.inv("ai_policyStates"),
             "estateKnown": accounts is not None}
+
+
+ENDPOINT_TYPES = ("microsoft.machinelearningservices/workspaces/onlineendpoints",
+                  "microsoft.machinelearningservices/workspaces/serverlessendpoints")
+
+
+def _endpoints(ctx: LayerContext) -> Optional[List[Dict[str, Any]]]:
+    """Managed online and serverless API endpoints of Foundry hubs / ML workspaces, each with whether it is private
+    and keyless. A serverless endpoint has no network setting of its own: it follows its workspace. None = unknown."""
+    rows = ctx.inv("ai_endpoints")
+    if rows is None:  # no endpoints without a workspace, or when the resource types are absent from the inventory
+        types = (ctx.inventory or {}).get("typeCountMap")
+        none = ctx.inv("ai_workspaces") == [] or (types and not any(types.get(t) for t in ENDPOINT_TYPES))
+        return [] if none else None
+    workspaces = {(w.get("id") or "").lower(): (w.get("publicNetworkAccess") or "").lower()
+                  for w in ctx.inv("ai_workspaces") or []}
+    out = []
+    for r in rows:
+        rid = (r.get("id") or "").lower()
+        serverless = "/serverlessendpoints/" in rid
+        access = (r.get("publicNetworkAccess") or "").lower()
+        if serverless:
+            access = workspaces.get(rid.split("/serverlessendpoints/")[0], "")
+        auth = r.get("authMode") or ""
+        out.append({"name": r.get("name"), "type": "serverless API" if serverless else "online",
+                    "authMode": auth or "not reported", "publicNetworkAccess": access or "not reported",
+                    "private": access == "disabled", "keyless": bool(auth) and auth.lower() != "key"})
+    return out
 
 
 def _control(cid: str, family: str, title: str, requirement: str, status: str, severity: str, evidence: str,
@@ -364,6 +404,30 @@ def _workload_controls(ctx: LayerContext, ev: Dict[str, Any]) -> List[Dict[str, 
         st, "medium", evid, "Switch the workspaces to managed network isolation 'Allow only approved outbound', add "
                             "private endpoints and disable public network access.", "medium", "next",
         ["LLM03", "LLM04"], ["AML.T0010", "AML.T0020"], ["mlnet"], _items(ctx, ["AI.105", "AI.108", "AI.110"])))
+    eps = ev["endpoints"]
+    if eps is None:
+        st, evid = "unknown", "Foundry / Machine Learning model endpoints could not be read."
+    else:
+        good = [e for e in eps if e["private"] and e["keyless"]]
+        st = _ratio_status(len(good), len(eps))
+        evid = (f"{_share(len(good), len(eps))} Foundry / ML model endpoints (managed online and serverless API) are "
+                f"private and keyless (key authentication: {sum(1 for e in eps if not e['keyless'])}, public network "
+                f"access: {sum(1 for e in eps if not e['private'])})." if eps else
+                "No managed online or serverless API endpoints found.")
+    out.append(_control(
+        "AIS-25", "network", "Foundry and ML model endpoints private and keyless",
+        "Managed online endpoints and serverless API endpoints of AI Foundry hubs and Machine Learning workspaces "
+        "accept traffic only from private networks (a serverless endpoint follows its workspace) and authenticate "
+        "callers with Microsoft Entra ID tokens instead of keys.", st, "high", evid,
+        "Disable public network access on the online endpoints and on the workspaces that host serverless endpoints "
+        "(private endpoints instead) and switch online endpoints to Microsoft Entra token authentication. Serverless "
+        "API endpoints use keys: keep them in Key Vault behind the AI gateway, or redeploy those models as Foundry "
+        "Models deployments, which accept Entra ID.", "medium", "next",
+        ["LLM02", "LLM10"], ["AML.T0040", "AML.T0024"], ["endpoints", "endpoint_auth", "serverless"],
+        nist=["MANAGE"], depends=["AIS-09"],
+        table={"columns": ["Endpoint", "Type", "Authentication", "Public access"],
+               "rows": [[e["name"], e["type"], e["authMode"], e["publicNetworkAccess"]] for e in (eps or [])[:25]],
+               "total": len(eps or [])}))
     return out
 
 
@@ -601,10 +665,13 @@ def _exposure(ev: Dict[str, Any]) -> Dict[str, bool]:
         return not ((a.get("publicNetworkAccess") or "").lower() == "disabled" or
                     (a.get("defaultAction") or "").lower() == "deny" or int(a.get("privateEndpoints") or 0) > 0)
     search = ev["search"] or []
-    return {"gen": bool(gen), "public": any(is_open(a) for a in gen), "keys": any(not a.get("disableLocalAuth") for a in gen),
+    eps = ev["endpoints"] or []
+    return {"gen": bool(gen), "public": any(is_open(a) for a in gen) or any(not e["private"] for e in eps),
+            "keys": any(not a.get("disableLocalAuth") for a in gen) or any(not e["keyless"] for e in eps),
             "gateway": bool(ev["related"].get("microsoft.apimanagement/service")), "rag": bool(search),
             "ragPublic": any((s.get("publicNetworkAccess") or "").lower() != "disabled" for s in search),
-            "ml": bool(ev["workspaces"]), "agents": bool(ev["related"].get("microsoft.botservice/botservices"))}
+            "ml": bool(ev["workspaces"]) or bool(eps),
+            "agents": bool(ev["related"].get("microsoft.botservice/botservices"))}
 
 
 def _likelihood(risk: str, x: Dict[str, bool]) -> int:
@@ -715,6 +782,7 @@ def evaluate(ctx: LayerContext) -> Dict[str, Any]:
                   or "-",
         "aiSearchServices": len(ev["search"]) if ev["search"] is not None else "not readable",
         "foundryHubsAndMlWorkspaces": len(ev["workspaces"]) if ev["workspaces"] is not None else "not readable",
+        "modelEndpoints": len(ev["endpoints"]) if ev["endpoints"] is not None else "not readable",
         "apiManagementInstances": ev["related"].get("microsoft.apimanagement/service", 0),
         "purviewAccounts": ev["related"].get("microsoft.purview/accounts", 0),
         "botServices": ev["related"].get("microsoft.botservice/botservices", 0),

@@ -265,6 +265,23 @@ def stage_azgovviz(run: Run, args: argparse.Namespace) -> bool:
         return False
 
 
+def _custom_checklists(run: Run, source: Any, args: argparse.Namespace) -> List[str]:
+    """Register the --custom-checklist files and keep a copy in the run folder (checklists/custom/<key>.json)."""
+    keys = []
+    for path in getattr(args, "custom_checklist", None) or []:
+        try:
+            key = source.add_custom(path)
+        except (OSError, ValueError) as exc:
+            util.err(f"custom checklist {path} skipped: {exc}")
+            continue
+        target = run.dir / "checklists" / "custom" / f"{key}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source.custom[key].read_bytes())
+        util.ok(f"Custom checklist {path} added as '{key}' (reported, not scored)")
+        keys.append(key)
+    return keys
+
+
 def stage_inventory_and_checklists(run: Run, args: argparse.Namespace, tokens: TokenProvider) -> bool:
     from . import checklists as cl
     from . import inventory, layers
@@ -300,12 +317,13 @@ def stage_inventory_and_checklists(run: Run, args: argparse.Namespace, tokens: T
                 f"({len(inv.get('subscriptions') or [])} subscriptions, {failed} probe(s) unavailable)")
     inv = util.read_json(run.dir / "inventory.json", None)
 
-    keys = args.checklists if args.checklists is not None else intake["checklists"]
-    if not keys:
+    keys = list(args.checklists if args.checklists is not None else intake["checklists"])
+    if not keys and not getattr(args, "custom_checklist", None):
         run.set_stage("checklists", "skipped")
         return True
-    run.set_stage("checklists", "running", startedAt=util.iso(), checklists=keys)
     source = cl.ChecklistSource(ref=args.checklists_ref, local_path=args.checklists_path)
+    keys += _custom_checklists(run, source, args)
+    run.set_stage("checklists", "running", startedAt=util.iso(), checklists=keys)
     source.resolve_commit()
     evaluator = cl.ChecklistEvaluator(client, source, inventory.load_type_counts(inv), workers=args.workers,
                                       raw_dir=run.dir / "checklists" / "raw")
@@ -616,10 +634,11 @@ def _offline_evidence_and_report(args: argparse.Namespace, run: Run, azgv: Any, 
                   probeErrors=len(inv["errors"]), subscriptions=len(inv.get("subscriptions") or []))
     util.ok(f"Inventory derived from the export: {len(inv['derived'])} probes answered, {len(inv['errors'])} need "
             "tenant access")
-    keys = intake["checklists"]
+    keys = list(intake["checklists"])
+    source = cl.ChecklistSource(ref=args.checklists_ref, local_path=args.checklists_path)
+    keys += _custom_checklists(run, source, args)
     if keys:
         run.set_stage("checklists", "running", startedAt=util.iso(), checklists=keys)
-        source = cl.ChecklistSource(ref=args.checklists_ref, local_path=args.checklists_path)
         source.resolve_commit()
         evaluator = cl.OfflineEvaluator(source, inventory.load_type_counts(inv), run.data["scope"]["description"])
         results = evaluator.evaluate(keys)
@@ -1017,6 +1036,9 @@ def _add_checklist_args(p: argparse.ArgumentParser) -> None:
                         "Checklists of the enabled layers are added. See `azgov-assess list-checklists`.")
     g.add_argument("--checklists-ref", default="main", help="Git ref of Azure/review-checklists")
     g.add_argument("--checklists-path", help="Local clone of Azure/review-checklists (offline)")
+    g.add_argument("--custom-checklist", action="append", default=None, metavar="FILE",
+                   help="A checklist of your own in the review-checklists JSON format (for example an ISV's "
+                        "requirements), evaluated with the others and reported separately, not scored; repeatable")
     g.add_argument("--workers", type=int, default=4, help="Parallel Resource Graph queries")
     g.add_argument("--skip-inventory", action="store_true", help=argparse.SUPPRESS)
 

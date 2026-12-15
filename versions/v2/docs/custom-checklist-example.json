@@ -1,0 +1,49 @@
+{
+  "metadata": {
+    "name": "Example ISV prerequisites",
+    "state": "Example - replace the values with the ISV's or customer's own requirements"
+  },
+  "items": [
+    {
+      "id": "ISV-01",
+      "category": "Resource Organization",
+      "severity": "Medium",
+      "text": "Every resource group carries the 'app' and 'costcenter' tags",
+      "graph": "resourcecontainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups' | project id, compliant = isnotempty(tostring(tags['app'])) and isnotempty(tostring(tags['costcenter']))"
+    },
+    {
+      "id": "ISV-02",
+      "category": "Governance",
+      "severity": "High",
+      "text": "Regional resources run only in the approved regions (West Europe, Sweden Central)",
+      "graph": "resources | where location !~ 'global' and isnotempty(location) | project id, compliant = location in~ ('westeurope', 'swedencentral')"
+    },
+    {
+      "id": "ISV-03",
+      "category": "Security",
+      "severity": "High",
+      "text": "Storage accounts accept TLS 1.2 or later only",
+      "graph": "resources | where type =~ 'microsoft.storage/storageaccounts' | project id, compliant = tostring(properties.minimumTlsVersion) in~ ('TLS1_2', 'TLS1_3')"
+    },
+    {
+      "id": "ISV-04",
+      "category": "Identity and Access Management",
+      "severity": "Medium",
+      "text": "Key vaults use the Azure RBAC permission model",
+      "graph": "resources | where type =~ 'microsoft.keyvault/vaults' | project id, compliant = tobool(properties.enableRbacAuthorization)"
+    },
+    {
+      "id": "ISV-05",
+      "category": "Network",
+      "severity": "High",
+      "text": "Storage accounts are reachable only privately (public network access disabled or a private endpoint)",
+      "graph": "resources | where type =~ 'microsoft.storage/storageaccounts' | project id, compliant = tostring(properties.publicNetworkAccess) =~ 'Disabled' or array_length(properties.privateEndpointConnections) > 0"
+    },
+    {
+      "id": "ISV-06",
+      "category": "Network",
+      "severity": "Medium",
+      "text": "A private connection (ExpressRoute or site-to-site VPN) to the ISV's operations network is agreed"
+    }
+  ]
+}

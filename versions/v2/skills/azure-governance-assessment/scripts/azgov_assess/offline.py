@@ -298,6 +298,7 @@ MISSING = {
     "sov_dataBoundary": "the Azure Resource Manager data boundary of the tenant",
     "ai_workspaces": "AI Foundry hub and Machine Learning workspace settings",
     "ai_search": "AI Search service settings",
+    "ai_endpoints": "Foundry and Machine Learning model endpoints (online, serverless)",
     "ai_policyStates": "policy compliance of AI resources",
     "mig_replication": "Azure Migrate / Site Recovery replication state",
     "managementGroups": "the management-group hierarchy",

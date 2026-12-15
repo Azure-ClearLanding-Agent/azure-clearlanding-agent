@@ -112,6 +112,72 @@ class ChecklistEvaluationTests(unittest.TestCase):
         self.assertEqual(out["checks"], [{"guid": "g1", "compliant": "true", "id": "r1"}])
 
 
+ISV_CHECKLIST = {
+    "metadata": {"name": "Fabrikam SaaS prerequisites"},
+    "items": [
+        {"id": "ISV-01", "category": "Governance", "severity": "High",
+         "text": "Every resource group carries the 'app' tag",
+         "graph": "resourcecontainers | where type =~ 'microsoft.resources/subscriptions/resourcegroups' "
+                  "| project id, compliant = isnotempty(tags['app'])"},
+        {"id": "ISV-02", "category": "Network", "severity": "Medium",
+         "text": "An ExpressRoute or VPN connection to the ISV's network is agreed"}]}
+
+
+class _RowsClient:
+    """Answers every Resource Graph query with the same rows."""
+    def __init__(self, rows):
+        from azgov_assess.arg import QueryResult, Scope
+        self.rows, self._result, self.scope, self.calls = rows, QueryResult, Scope(), 0
+
+    def query(self, kql, max_rows=None):
+        self.calls += 1
+        return self._result(rows=list(self.rows))
+
+
+class CustomChecklistTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.file = Path(self.tmp.name) / "Fabrikam SaaS.json"
+        self.file.write_text(json.dumps(ISV_CHECKLIST), encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_file_is_validated(self):
+        bad = Path(self.tmp.name) / "bad.json"
+        for content in ({"items": []}, {"items": [{"graph": "resources"}]},
+                        {"items": [{"text": "x", "graph": ["not", "a", "query"]}]}):
+            bad.write_text(json.dumps(content), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                cl.ChecklistSource().add_custom(str(bad))
+
+    def test_evaluated_labelled_and_given_stable_guids(self):
+        source = cl.ChecklistSource()
+        key = source.add_custom(str(self.file))
+        self.assertEqual(key, "custom_fabrikam-saas")
+        self.assertEqual(source.add_custom(str(self.file)), key)  # the same file twice is one checklist
+        rows = [{"id": "/subscriptions/1/resourceGroups/rg-a", "compliant": True},
+                {"id": "/subscriptions/1/resourceGroups/rg-b", "compliant": False}]
+        res = cl.ChecklistEvaluator(_RowsClient(rows), source, {}, workers=1).evaluate([key], progress=False)
+        c = res["checklists"][0]
+        self.assertTrue(c["custom"])
+        self.assertEqual(c["title"], "Fabrikam SaaS prerequisites (custom)")
+        items = {i["id"]: i for i in c["items"]}
+        self.assertEqual(items["ISV-01"]["status"], "partial")
+        self.assertEqual(items["ISV-02"]["status"], "manual")
+        guids = [i["guid"] for i in c["items"]]
+        again = cl.ChecklistEvaluator(_RowsClient(rows), source, {}, workers=1).evaluate([key], progress=False)
+        self.assertEqual(guids, [i["guid"] for i in again["checklists"][0]["items"]])
+        self.assertTrue(all(guids))
+
+    def test_reported_but_not_scored(self):
+        source = cl.ChecklistSource()
+        key = source.add_custom(str(self.file))
+        res = cl.ChecklistEvaluator(_RowsClient([{"id": "/x", "compliant": False}]), source, {},
+                                    workers=1).evaluate([key], progress=False)
+        self.assertTrue(all(d["checklistScore"] is None for d in scoring.score_domains([], res)["domains"]))
+
+
 class QueryCorrectionTests(unittest.TestCase):
     UPSTREAM = {k: v for k, v in json.loads(
         (ROOT / "tests" / "fixtures" / "upstream_defective_queries.json").read_text(encoding="utf-8")).items()

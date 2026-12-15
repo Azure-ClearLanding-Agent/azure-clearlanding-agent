@@ -47,7 +47,7 @@ Each full assessment uses GitHub AI credits. For customer work, we recommend Cop
 ```bash
 copilot plugin marketplace add Azure-ClearLanding-Agent/azure-clearlanding-agent
 copilot plugin install azgovviz-assessment@azure-clearlanding-agent
-copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.2.0)
+copilot plugin list        # -> azgovviz-assessment@azure-clearlanding-agent (v2.3.0)
 ```
 
 Then start `copilot` and run `/azgov-doctor <tenant-id>`. Prerequisites, permissions, sign-in and usage are in
@@ -70,7 +70,7 @@ The repository keeps every major version side by side; the marketplace publishes
 
 | Folder | Version | Status | What it adds |
 |---|---|---|---|
-| [`versions/v2`](versions/v2/README.md) | 2.2.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate; 2.1: assessment from an AzGovViz export without tenant access; 2.2: Azure Resource Manager EU data boundary requirement, maturity stages |
+| [`versions/v2`](versions/v2/README.md) | 2.3.0 | **published** | Questionnaire, Word deliverables, sovereignty / AI security / migration layers, remediation project plan with partner estimate; 2.1: assessment from an AzGovViz export without tenant access; 2.2: Azure Resource Manager EU data boundary requirement, maturity stages; 2.3: Foundry / ML model endpoints, previous-generation VM sizes, Azure Advisor retirement notices, custom checklists for an ISV's or customer's own requirements |
 | [`versions/v1`](versions/v1/README.md) | 1.1.0 | kept | AzGovViz + review checklists, scored findings, AI analysis, PDF and HTML report |
 
 A kept version can still be installed straight from its folder, for example
@@ -107,6 +107,7 @@ You can set the scope by telling the ClearLanding agent which checks to run and 
 | Design areas reviewed — AI security | Identity and access; Network isolation and exfiltration; Data protection and residency; Threat protection and monitoring; Responsible AI and content safety; AI governance and lifecycle |
 | Regulations, standards, and compliance schemes (frame the findings; no compliance validation) | GDPR – EU General Data Protection Regulation; NIS2 – EU Network and Information Security Directive; DORA – EU Digital Operational Resilience Act; EU AI Act; EU Data Act; ENS – Esquema Nacional de Seguridad (Spain); HIPAA; EUCS – EU cybersecurity certification scheme for cloud services; BSI C5; SecNumCloud; ISO/IEC 27001; ISO/IEC 42001; SOC 2; PCI DSS; NIST Cybersecurity Framework 2.0 |
 | Geographic boundaries review | EU Data Boundary; European Economic Area; Specific countries only; No geographic restriction |
+| Your own requirements | Custom checklists (for example an ISV's prerequisites) in the review-checklists format, evaluated with Resource Graph and reported separately ([format](versions/v2/skills/azure-governance-assessment/references/custom-checklists.md), [example](versions/v2/docs/custom-checklist-example.json)) |
 
 ## Authors
 

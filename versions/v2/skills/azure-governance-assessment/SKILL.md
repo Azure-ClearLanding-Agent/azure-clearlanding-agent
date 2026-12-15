@@ -74,6 +74,13 @@ scripts/azgov-assess intake --out intake.json \
 If the user prefers to fill it in offline (e.g. to send it to the customer), write the Word form and stop:
 `scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx`.
 
+**Requirements of their own.** If the user also has requirements beyond the review checklists - for example an ISV's
+prerequisites for its solution or a customer standard (regions, tags, SKUs, network or identity settings) - write them
+as a custom checklist (format and query rules in `references/custom-checklists.md`; the plugin's
+`docs/custom-checklist-example.json` is a starting point), show it to the user and add `--custom-checklist <file>`
+to the run. It is reported as "<name> (custom)" and its failing items go into the plan, but it does not change the
+scores.
+
 ### Step 2 - Pick the tenant and scope
 
 No access to the tenant (only an AzGovViz report, or a run folder the customer collected)? Skip Steps 2-4 and
@@ -208,6 +215,7 @@ scripts/azgov-assess import <AzGovViz output folder | zip of it | AzGovViz_<vers
 | Compare with an earlier assessment of the same tenant | `scripts/azgov-assess report --run-dir <run> --baseline <older run>` (or `run ... --baseline <older run>`) |
 | Use an offline AzGovViz / checklist clone | `--azgovviz-path <dir>` / `--checklists-path <dir>` |
 | Blank questionnaire for a customer | `scripts/azgov-assess questionnaire --docx Assessment-Questionnaire.docx` |
+| Check an ISV's or the customer's own requirements | add `--custom-checklist <file>` to `run`, `checklists` or `import` (format: `references/custom-checklists.md`) |
 | Assess an AzGovViz export without tenant access | `scripts/azgov-assess import <folder, zip or AzGovViz html> --intake intake.json` |
 | Documents from a run folder the customer collected | `scripts/azgov-assess import <run folder or zip> --intake intake.json` |
 

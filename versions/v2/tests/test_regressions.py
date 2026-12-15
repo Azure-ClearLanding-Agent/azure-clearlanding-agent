@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "skills" / "azure-governance-assessment" / "script
 
 from azgov_assess import analysis, checklists as cl, cli, insights, report, scoring, util  # noqa: E402
 from azgov_assess.analysis import Context  # noqa: E402
-from azgov_assess.analyzers import network, policy  # noqa: E402
+from azgov_assess.analyzers import cost, management, network, policy  # noqa: E402
 
 TENANT = "00000000-1111-2222-3333-444444444444"
 SUB = "aaaaaaaa-0000-0000-0000-000000000001"
@@ -129,6 +129,46 @@ class PolicyStateTests(unittest.TestCase):
                                 {"state": "Compliant", "n": 880, "resources": 100}]}
         f = policy._policy_states(self._ctx(inv))[0]
         self.assertIn("50 of 100", f.summary)
+
+
+class LifecycleFindingTests(unittest.TestCase):
+    def _ctx(self, inv):
+        return Context(run_dir=Path("/tmp"), run={}, azgv=None, inventory=inv, checklists=None, tenant_id=TENANT)
+
+    def test_vm_size_generations(self):
+        for size, expected in (("Standard_D4s_v3", "previous (v3)"), ("Standard_DS2_v2", "previous (v2)"),
+                               ("Standard_D2", "previous (v1)"), ("Standard_E16-4ds_v5", "current (v5)"),
+                               ("Standard_B2ms", "previous (v1)"), ("Standard_B2s_v2", "current (v2)"),
+                               ("Basic_A1", "previous (Basic)"), ("Standard_NC24ads_A100_v4", "not classified"),
+                               ("", "not classified")):
+            self.assertEqual(cost.size_generation(size), expected, size)
+
+    def test_previous_generation_vms(self):
+        vms = [{"name": f"vm{i}", "size": s} for i, s in
+               enumerate(["Standard_D4s_v3", "Standard_D4s_v3", "Standard_D4s_v5", "Standard_M128ms"])]
+        f = next(x for x in cost.cost_findings(self._ctx({"vms": vms})) if x.id == "CST-005")
+        self.assertEqual((f.status, f.domain), ("warn", "cost"))
+        self.assertIn("2 of 4", f.summary)
+        current = [{"name": "vm0", "size": "Standard_D4s_v5"}]
+        f = next(x for x in cost.cost_findings(self._ctx({"vms": current})) if x.id == "CST-005")
+        self.assertEqual(f.status, "pass")
+        for vms in ([], None):  # nothing to assess, or not collected: no finding
+            self.assertFalse([x for x in cost.cost_findings(self._ctx({"vms": vms})) if x.id == "CST-005"])
+
+    def test_retirement_notices(self):
+        adv = [{"category": "HighAvailability", "problem": "Upgrade Basic SKU public IP addresses to Standard SKU",
+                "impactedType": "microsoft.network/publicipaddresses", "resources": 3,
+                "subCategory": "ServiceUpgradeAndRetirement"},
+               {"category": "Cost", "problem": "Right-size or shutdown underutilized virtual machines",
+                "resources": 2, "subCategory": "CostOptimization"},
+               {"category": "HighAvailability", "problem": "Migrate before the retirement of the classic API",
+                "resources": 1}]  # an inventory from before the subcategory was collected
+        f = next(x for x in management.management_findings(self._ctx({"advisor": adv})) if x.id == "MGT-006")
+        self.assertEqual((f.status, f.domain), ("warn", "management"))
+        self.assertIn("4 resources are affected by 2", f.summary)
+        f = next(x for x in management.management_findings(self._ctx({"advisor": adv[1:2]})) if x.id == "MGT-006")
+        self.assertEqual(f.status, "pass")
+        self.assertFalse([x for x in management.management_findings(self._ctx({})) if x.id == "MGT-006"])
 
 
 class NetworkRuleTests(unittest.TestCase):

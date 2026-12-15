@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from typing import List
 
@@ -13,6 +14,13 @@ DOMAIN = "cost"
 REF_BUDGET = ref("Create and manage budgets", "/azure/cost-management-billing/costs/tutorial-acm-create-budgets")
 REF_ORPHAN = ref("Azure Orphaned Resources workbook", "https://github.com/dolevshor/azure-orphan-resources")
 REF_ADVISOR = ref("Azure Advisor cost recommendations", "/azure/advisor/advisor-cost-recommendations")
+REF_PREVGEN = ref("Previous generation Azure VM sizes", "/azure/virtual-machines/sizes/previous-gen-sizes-list")
+REF_RESIZE = ref("Change the size of a virtual machine", "/azure/virtual-machines/sizes/resize-vm")
+# Highest size version that Microsoft lists as a previous generation, per family (None = every version), from
+# "Previous generation Azure VM sizes"; other families are not classified.
+PREVIOUS_GEN = {"A": 3, "D": 3, "DS": 3, "E": 3, "ES": 3, "F": 3, "FS": 3, "G": None, "GS": None, "B": 1,
+                "L": 2, "LS": 2, "NV": 4, "HB": 2, "HC": None, "NP": None}
+VM_SIZE = re.compile(r"(?i)^(standard|basic)_([a-z]+)(\d+)(.*?)(?:_v(\d+))?$")
 
 
 @analyzer
@@ -113,4 +121,39 @@ def cost_findings(ctx) -> List[Finding]:
             recommendation="Use Cost Management views per management group and tag to allocate spend.",
             evidence=evidence(["Meter category", "Cost"], [[k, round(v, 2)] for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])][:15]),
             references=[REF_BUDGET], source="AzGovViz Consumption", effort="low"))
+
+    # CST-005 virtual machines on previous-generation sizes
+    vms = ctx.inv("vms")
+    if vms:
+        by_size = Counter(v.get("size") or "(unknown)" for v in vms)
+        verdict = {s: size_generation(s) for s in by_size}
+        older = sum(n for s, n in by_size.items() if verdict[s].startswith("previous"))
+        out.append(Finding(
+            "CST-005", DOMAIN, "Virtual machines on current-generation sizes", "low",
+            "warn" if older else "pass",
+            f"{older} of {len(vms)} virtual machines run on previous-generation sizes." if older else
+            f"None of the {len(vms)} virtual machines runs on a previous-generation size.",
+            details="Previous-generation sizes (for example A, Dv2/Dsv3, Esv3, Fsv2 or B v1) usually cost more for the "
+                    "same performance than the current v5/v6 sizes, and Microsoft retires older series over time.",
+            recommendation="Resize to a current size of the same family (for example Dsv5/Dasv6, Esv5/Easv6, Fasv6 or "
+                           "Bsv2) after checking regional availability and quota; a resize restarts the VM, so plan a "
+                           "maintenance window.",
+            evidence=evidence(["VM size", "VMs", "Generation"],
+                              [[s, n, verdict[s]] for s, n in by_size.most_common()]),
+            references=[REF_PREVGEN, REF_RESIZE], source="Resource Graph", effort="medium",
+            metric={"previousGeneration": older, "virtualMachines": len(vms)}))
     return out
+
+
+def size_generation(size: str) -> str:
+    """'previous (v3)', 'current (v5)' or 'not classified' for an Azure VM size name such as Standard_D4s_v3."""
+    m = VM_SIZE.match(size or "")
+    if not m:
+        return "not classified"
+    family, version = m.group(2).upper(), int(m.group(5) or 1)
+    if m.group(1).lower() == "basic":
+        return "previous (Basic)"
+    if family not in PREVIOUS_GEN:
+        return "not classified"
+    limit = PREVIOUS_GEN[family]
+    return f"previous (v{version})" if limit is None or version <= limit else f"current (v{version})"
