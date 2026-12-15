@@ -14,7 +14,8 @@ cover ([more...](versions/v2/README.md#without-access-to-the-tenant-azgovviz-exp
 **[Sample report (Word)](versions/v2/docs/sample-report.docx)** ·
 **[Sample report (HTML)](versions/v2/docs/sample-report.html)** ·
 **[Sample remediation plan (Word)](versions/v2/docs/sample-remediation-plan.docx)** ·
-**[Sample questionnaire (Word)](versions/v2/docs/sample-questionnaire.docx)**
+**[Sample questionnaire (Word)](versions/v2/docs/sample-questionnaire.docx)** ·
+**[Blank questionnaire for customer interviews (Word)](versions/v2/docs/questionnaire-form.docx)**
 
 ## Disclaimer
 
