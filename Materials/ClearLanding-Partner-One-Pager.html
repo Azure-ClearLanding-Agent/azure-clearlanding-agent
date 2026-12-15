@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en-US" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ClearLanding agent – partner and customer overview</title>
+<style>
+  :root {
+    --color-bg: #f3f5f9;
+    --color-paper: #ffffff;
+    --color-fg: #14213d;
+    --color-muted: #5b6577;
+    --color-accent: #0f6cbd;
+    --color-accent-soft: #e6f0fb;
+    --color-accent-2: #0b8a6a;
+    --color-accent-2-soft: #e3f4ef;
+    --color-accent-3: #6b3fa0;
+    --color-accent-3-soft: #f0eafa;
+    --color-accent-4: #a2550a;
+    --color-accent-4-soft: #fbefe2;
+    --color-border: #dfe4ec;
+    --color-code-bg: #eef1f6;
+    --color-hero-bg: #0b2a4a;
+    --color-hero-fg: #ffffff;
+    --color-hero-muted: #b9cbe0;
+    --color-hero-accent: #6cc4ff;
+    --lvl-1: #c4314b;
+    --lvl-2: #b8651a;
+    --lvl-3: #8f7300;
+    --lvl-4: #2e8049;
+    --lvl-5: #0b7a75;
+    --lvl-fg: #ffffff;
+    --font-mono: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+    --space: 0.7rem;
+    --radius: 0.5rem;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-bg: #0b1220;
+      --color-paper: #111a2b;
+      --color-fg: #eef2f8;
+      --color-muted: #a6b1c2;
+      --color-accent: #5fb0ff;
+      --color-accent-soft: #15294a;
+      --color-accent-2: #4fd1a8;
+      --color-accent-2-soft: #10302a;
+      --color-accent-3: #c3a3f0;
+      --color-accent-3-soft: #2a1f42;
+      --color-accent-4: #f0a457;
+      --color-accent-4-soft: #3a2614;
+      --color-border: #24324a;
+      --color-code-bg: #1a2638;
+      --color-hero-bg: #071a30;
+      --color-hero-fg: #ffffff;
+      --color-hero-muted: #a9bdd6;
+      --color-hero-accent: #7fd0ff;
+      --lvl-1: #b42b43;
+      --lvl-2: #b86a1f;
+      --lvl-3: #9c8000;
+      --lvl-4: #2f8a50;
+      --lvl-5: #0b6f6a;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.42;
+    text-align: start;
+  }
+  .page {
+    max-width: 56rem;
+    margin-inline: auto;
+    margin-block: 1.25rem;
+    background: var(--color-paper);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  /* Header */
+  .hero {
+    background: var(--color-hero-bg);
+    color: var(--color-hero-fg);
+    padding-block: 1rem;
+    padding-inline: 1.4rem;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 1rem;
+    align-items: center;
+  }
+  .mark { inline-size: 4.4rem; block-size: 4.4rem; display: block; }
+  .eyebrow { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-hero-muted); margin: 0; }
+  .hero h1 { margin: 0.1rem 0 0; font-size: 2rem; line-height: 1.05; letter-spacing: -0.01em; }
+  .caption { margin: 0.2rem 0 0; font-size: 0.95rem; color: var(--color-hero-fg); font-weight: 600; }
+  .tagline { text-align: end; max-inline-size: 19rem; }
+  .tagline strong { display: block; font-size: 1.05rem; color: var(--color-hero-accent); }
+  .tagline span { font-size: 0.74rem; color: var(--color-hero-muted); }
+  .band {
+    background: var(--color-hero-bg); color: var(--color-hero-fg);
+    padding-block: 0.55rem; padding-inline: 1.4rem;
+    display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem;
+  }
+  .band h2 { color: var(--color-hero-accent); margin: 0; font-size: 0.8rem; }
+  .band span { font-size: 0.74rem; color: var(--color-hero-muted); }
+  .content { padding-block: 0.85rem 0.5rem; padding-inline: 1.4rem; }
+  h2 {
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--color-accent); margin: 0 0 0.35rem;
+  }
+  h3 { margin: 0 0 0.2rem; font-size: 0.92rem; }
+  p { margin: 0; }
+  .claim {
+    border-inline-start: 5px solid var(--color-accent);
+    background: var(--color-accent-soft);
+    border-radius: 0.35rem;
+    padding-block: 0.6rem; padding-inline: 0.95rem;
+    margin-block-end: 0.75rem;
+  }
+  .claim .head { font-size: 1.32rem; font-weight: 700; line-height: 1.2; margin-block: 0 0.3rem; color: var(--color-fg); }
+  .claim .head em { font-style: normal; color: var(--color-accent); }
+  .claim .sub { font-size: 0.88rem; color: var(--color-muted); }
+  .row { display: grid; gap: var(--space); margin-block-end: 0.75rem; }
+  .block { margin-block-end: 0.75rem; }
+  .flush { margin-block-end: 0; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .four { grid-template-columns: repeat(4, 1fr); }
+  .start-grid { grid-template-columns: 1fr 1.3fr; }
+  .card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding-block: 0.55rem; padding-inline: 0.75rem;
+  }
+  .card.accent { background: var(--color-accent-soft); border-color: transparent; }
+  .card.green { background: var(--color-accent-2-soft); border-color: transparent; }
+  .card.green h2 { color: var(--color-accent-2); }
+  /* Assessment types */
+  .type { border-radius: var(--radius); padding-block: 0.55rem; padding-inline: 0.7rem; border-block-start: 4px solid var(--t); background: var(--t-soft); }
+  .type h3 { color: var(--color-fg); }
+  .type .q { font-style: italic; color: var(--color-muted); font-size: 0.8rem; margin-block-end: 0.2rem; }
+  .type p { font-size: 0.8rem; }
+  .type .k { display: block; font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--t); margin-block-end: 0.1rem; }
+  .t-gov { --t: var(--color-accent); --t-soft: var(--color-accent-soft); }
+  .t-sov { --t: var(--color-accent-2); --t-soft: var(--color-accent-2-soft); }
+  .t-ai { --t: var(--color-accent-3); --t-soft: var(--color-accent-3-soft); }
+  .t-mig { --t: var(--color-accent-4); --t-soft: var(--color-accent-4-soft); }
+  /* Flow */
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+  .step {
+    border-block-start: 3px solid var(--color-accent);
+    background: var(--color-accent-soft);
+    border-radius: 0.35rem;
+    padding-block: 0.4rem; padding-inline: 0.55rem;
+  }
+  .step b { display: block; font-size: 0.86rem; }
+  .step span { font-size: 0.76rem; color: var(--color-muted); }
+  .note { font-size: 0.78rem; color: var(--color-muted); margin-block-start: 0.35rem; }
+  .note b { color: var(--color-fg); }
+  /* Maturity scale */
+  .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.2rem; margin-block: 0.35rem 0.1rem; }
+  .lvl { border-radius: 0.3rem; padding-block: 0.22rem; padding-inline: 0.3rem; color: var(--lvl-fg); min-inline-size: 0; }
+  .lvl b { display: block; font-size: 0.68rem; line-height: 1.15; }
+  .lvl span { font-size: 0.64rem; opacity: 0.95; }
+  .l1 { background: var(--lvl-1); } .l2 { background: var(--lvl-2); } .l3 { background: var(--lvl-3); }
+  .l4 { background: var(--lvl-4); } .l5 { background: var(--lvl-5); }
+  /* Inventory */
+  .inv { display: grid; grid-template-columns: 11.5rem 1fr; border-block-start: 1px solid var(--color-border); }
+  .inv > div { padding-block: 0.32rem; padding-inline: 0.15rem 0.4rem; border-block-end: 1px solid var(--color-border); font-size: 0.78rem; }
+  .inv .lab { font-weight: 700; color: var(--color-fg); }
+  .inv .lab small { display: block; font-weight: 600; color: var(--color-accent); font-size: 0.72rem; }
+  .inv .val { color: var(--color-fg); }
+  .position {
+    border-inline-start: 4px solid var(--color-accent-2);
+    background: var(--color-accent-2-soft);
+    border-radius: 0.35rem;
+    padding-block: 0.5rem; padding-inline: 0.8rem;
+    font-size: 0.9rem; font-weight: 600;
+    margin-block-end: 0.6rem;
+  }
+  ul { margin: 0; padding-inline-start: 1.05rem; }
+  li { margin-block-end: 0.12rem; }
+  code {
+    font-family: var(--font-mono); font-size: 0.74rem;
+    background: var(--color-code-bg); border-radius: 0.25rem;
+    padding-block: 0.05rem; padding-inline: 0.3rem;
+    overflow-wrap: anywhere;
+  }
+  .cmd { display: block; margin-block: 0.15rem; }
+  a { color: var(--color-accent); text-decoration: none; font-weight: 600; }
+  a:hover { text-decoration: underline; }
+  .links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-block-start: 0.35rem; font-size: 0.8rem; }
+  footer {
+    border-block-start: 1px solid var(--color-border);
+    padding-block: 0.5rem; padding-inline: 1.4rem;
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem;
+    font-size: 0.72rem; color: var(--color-muted);
+  }
+  .team { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; inline-size: 100%; }
+  .team-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent); margin-inline-end: 0.2rem; }
+  .chip { font-size: 0.8rem; font-weight: 600; color: var(--color-fg); background: var(--color-accent-soft); border-radius: 1rem; padding-block: 0.12rem; padding-inline: 0.6rem; }
+  .pagefoot { font-size: 0.7rem; color: var(--color-muted); padding-block: 0 0.4rem; padding-inline: 1.4rem; }
+  @media (max-width: 720px) {
+    .two, .four, .start-grid, .flow { grid-template-columns: 1fr; }
+    .inv { grid-template-columns: 1fr; }
+    .hero { grid-template-columns: auto 1fr; }
+    .tagline { grid-column: 1 / -1; text-align: start; max-inline-size: none; }
+  }
+  @media print {
+    :root {
+      --color-bg: #ffffff; --color-paper: #ffffff; --color-fg: #111111;
+      --color-muted: #4a4a4a; --color-border: #c9cfd8;
+      color-scheme: light;
+    }
+    @page { size: A4; margin: 6mm; }
+    html { font-size: 13px; }
+    body { font-size: 8.5pt; line-height: 1.3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page { margin: 0; max-width: none; border: 0; border-radius: 0; overflow: visible; }
+    .back { break-before: page; }
+    .hero { padding-block: 0.6rem; }
+    .hero h1 { font-size: 1.75rem; }
+    .content { padding-block: 0.5rem 0.15rem; }
+    .row, .block, .position, .claim, .card, .type { break-inside: avoid; }
+    .row, .block, .position, .claim { margin-block-end: 0.5rem; }
+    .claim { padding-block: 0.5rem; }
+    .claim .head { font-size: 1.15rem; }
+    .card, .type { padding-block: 0.45rem; }
+    li { margin-block-end: 0.06rem; }
+    a { text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <!-- FRONT -->
+  <section class="front">
+  <header class="hero">
+    <img class="mark" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAACgCAYAAACLz2ctAABKcUlEQVR42u29d4BcZ3U2/jznfe+dmV1ptWqWbeQGxuBCCTamRxIQAoRiE1aBHyGAaSZ0+IAASVabL18aEAgdE3poWiAUA7YpkujNVGOqMbhhLKttm5l77/s+vz/eO7O7cpHVbMnsSS4ezc7Oztz73FOfcw6wIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIAuyIPsgXDgFC3KLReAIRuy6zdfxiLVH6LrN1xEAtqxdG8GxuHCCFuTgAU8j7uZeMqIRB+29QlvQgAuyR/CBEACsuXzkSMvxYJQ4RZkajIySu4INXbBp1Ucv2/31CwBckP2SUY3aGMfimk1rmnbiEX8fEc/1jXw5jBADAANFxE45pYzvLLZ3Rr9x8qcn9waECwBckBs3qRtH3Pj68fDgy56wCg193AbdA8pdXahCACkxAiIoAAafLc8Rp6pv2aLmo7409IHtNbr2CEJbONULcmP+3Pj68fDgax+9KrbCBWzYA4pt3VJBAukIegKehCfNM1LF1m7hBvP7Vtva54HQKEZvkXJbAOAtsRISMSrDRjlslIPksEl+3qH+zwyjowbpsLQuazat8eMcD/f7/dlHKDYvMM97ljvLCkQGgtzNQQQAUaQhL7a1gzXc4/708pH7jXEsjmp0j/jyC/ja3ekWMQ7DShBrEUHG+rRrr95nbAyQDJthWAthA4QxxkNe83G8esAljzo2D9lnmNvdy4lOMMu8bu7rsx+viE0Tgx4F4JubN282AHEBgHv2tg2AYUPybwCEeaf3XRMrsDxfBukoN+iXKeMgGmUDWeYAhxiLaC7sil1uy2jXlVbtwLe3bAXZnXcBCCDKYxzCCGL9tw4lzVet+fXZp9mA/zTNTignuoFmDkqfXX2saR7yKEIECIIRlHTMLf27/o9e061nqDVTxBiAd06ugvm72YA7Uy3cWz6eQG9HwcclyPOGcgMcoNwBhqQcfZ4uQAsIoQzM/AQeunYrflH8AuIlxuK7XvbD7l1bl4Os+p9hk3xfy97G4Nuybku17pd/dSe1qgtE3iFMVRWNfjZOnZ/kE+b+RHOfkQHdBQDenLY7FQQZ+pruvO49Lecj5PRgeN0TjcYKtQBkAA1ADACiEItKbScSQBES+mhgFiEnGIwiTRFL2WguRc6T0MCjIz3KbjVp15SXiPFLrsvPV9/Jvo11NRglA/qf6TYxuw/5xePuqEU6H2Z3qCarYOb8XifzpKQGDZcs5AFvCnjr64v8Ot0Bg+UIM61HA2diMHeIAEIAWFXwFuFAOBEOhCdgkYCl0C2r82A0KIuQiyBSsUB5FA2imeQlOZHOMrYyaBCwmQAJP2FVftpmqo3lnRb/uK+V05uGWxF8Yd2vzzodA/knCB5bzhTB6BxARIZkVmV13g+gHAAhMoIiCJd+Jok00bOg7LRNx330MmjU9lSiu/1rwLmmFgDe0L07nZ2LZjGCgXwFACAWEdNFAWO6fzMaBEOs8wQiEFlrvPq+jQSsds212y2t+rpx3s8COoVQxgiaQzO/W1zs7qZG9X/s+nARu8VbAnkhgFADkQfTNPd8vgdddtaZaLnPAlxRTZeBjg7irMmd9yVuzAirZ4arfFkjK3cVb9x83EcvG9k44sY5Fv64NeCoPMZqM/cv0/fmYPZi5DwbA76JogCAAg5WH4Ax3ZKuPuGuvkUd6yPWICTgQgInHeAE+QCaS6c0C/WtbYAXlAlk7TtahJEAGGUhgsi4uElEwKHczC7fUCzLPlXfPA448MHKGq3xW7iletAvzjrTLXKfg7g8dhTSWRAoByECFCBLMGNM90SdXYoMoAyEQ1BZ5csaPk7GLyu2/mLt8ccXYxjTLUlE83YKPMM/WYQEvGjqKB7d+kdk8ekY9BnLQnIoYXIwI6wG3A0AyPRcpvS8q59P4ElgdEhOoimBjpaOLNbgZAKgF2iWft8E0JDi7gASMLgAF4jFTW8C0AlfdO2ZDZ1VQ1/vA/EAmeVewPGnl519b5f7z8u0PLZjIJ1TrXCTyY1Ju90AgFab4ACTg6JVfhl97IZNzbxx1gUrPjgBibf0prn9JaI3ymGMEfpHw/+rnsujm9/FoJ0LVA7tbikw1nqNN3oLarf7sxfgxX4uMCb1kDzG+ohAfcX651393939UrB/sL7AdBCMk+2Sk0WFAffQaqixpTFRvn7JD3YMgwxJG+5fcrsHvjW/+8szrOk+D3J56ITApLp3+/I3hR/1fxalKlua+TgTzp+8pvOoC1Z8cAKjo7Y3Gvt2pAFFbKx9vZd07orh7C1YbA9mDKCqQg4+abEUR8iS9YQBcnW0awQyJC1llkxIplhHdg65GTKXzpqvD6txakjWMsYIHwMckrr0shTIzGpAmgEGydJbOzNECwQFl5z8EHwwW9xy1o6/cO3ihTPLWxfuj2/YA1/P7FK2PHRCgMElrTZfy80GHTf8GSAEhKqxtOXDVPjMdRPx8ZeeNl7ckqDj9gnAURn+iREC7FXdv1GT/4WBbBhVp0genhFeCSyWANg3uT3Tmp4XcsX0Opeh5YC8hncRgSzsQMQuitNocBJUmcy4WnLVUmZumORSDTki7+lIAbGs4BjhZDJZH4AuwkSQhFxgsvpOoCALohhc1mjAYmQZ/q19Tv6PGK+14V6Y5F60++DLzjpTefY5GWqzSydG3BwAb8wEC7HyS70PM/jg1LVLnnbxGeeVPebM3l66wx+AI3IYZ8DpyvDn8U1YZM+2WABQqQwu2bqebzcHgD0QOgCmCKPgLdOgS5qxCNOALpWF74L+uyjiJWhmv8eOa3fib45s1yZ3Vt6jJu48swzCUVji70TGU5G50+F5D+R+NVrJWCsUFWGCRScXQZoISj5GQt673GCCLF1wqwQoiENNciZc1Lqqe872uwxefUtB2APfgy4760zX9J+DbHloV9HMrAe6GwfgXB+Qs4CMrsqWZb6a6b5ry+qPPyMFy8K+Bkq8XYDvades5OpVH8KgPRRlp4RocGQ/ap0bXMzVfESEQWjkGZoAutWEqE2gfRIT5Vfx7NZlN5ve6Z/Fmzn5P965FI3B02n2SDTCozSY3dkMQKcMcjFSBmY+0zDB6RIO2A6nCKbPbtEgxQHL8wF6gjPhN3Fb9wntYwe/C8nPq6zclM/367NPY8M2J58vBhpdL5q9SQD2o+Dkf4gBEqrG0pYvp8t3bTlm4zNGNWpjG8aAMexzuujwBeBGOaxnwHM7J2GZfYKN7FRWnUIGD6vzdabk87EX4arnAwpAVDPPkAEsws/l3X9jV+cTeEHr8nln56Ny+OlmYsPaiA0bgA0b6gTZbqCbBWTy0zbPITP05BtXtHD0UQ9hbufAxcdy0BsNUBmuNdd5W5UNfhI5Lp2ToxWAEsCywdB+OMrsWWz6B4Uq7goT7ScWyxd9/qZA2NN8D7zsrJOyZnahiOPDTAgkXW1T+xHSjQNQEAMIA2WICCnVMhXetakHvluYarn9AXB0k8fYugov6N4di91nmdlqK4pCOb16qRKrMdJLh/TMLRGQZ5maBItwqUJ4HX6VfxivZ7tfFhsH8dMDxF7pJcJHgHkm8zfT9+GQ/ztkflhZ9ykYGLjiyZdi+e+XnPU4lXZ6FcqjaNZ1ub80K3Z+6oITvvQDABjqFK+sGtm/qKyCbY9Pnj6y8eHdQdgD3wN+9ehT84HWZ2A8oZoug9XRrijclAYUAOtXOxIAEa3yy7wPM9W7tqweP2DgOzwB2NN8L+n+CRv+szQehdAuQe+UKUWxnKsB+/8WHCIG8kwxXAvh3/HDP5yH8+4w009aA/GgUqZ6pTZAPc24ZtOo37JurHrQlU94kfcYtdwPAxFSrY3oEDoVRG7EBJ675a4fvn7RzMxIbDTey8ABTJZ/Nb28sRGSgYz9PN/lZ51sjeyLhB0dpssAo0s8eQHEjQCQN1JuC4BYNYZbvpwq373luI1Ph0YNBwh8hx8Aez7f8zuncNB/kY5HqSzKlLvoVR0A9kxwL8IVI8ycWhlRlR/HRPVS/MPA72YB3XN4btUSoY1gnONcH9b8duQf/BL3T9WuCqpQJYpnLynsBMn5FRnjTPxZ2V36xK/f8R0/WtyZeoT84EbFkGmq8/iZZYvOP13vyC7ms8tkdv2FMh4fpkIqr/XKanOSzX2z2/Pz6tPQA2RAVeXLGj5Mxdrng42lGt0BO1eHDwBHZRhjxFN1DJdXm9CwO7EsC1F+btUBWU/71X4fYkDezKA4rTK8BK/Mz5st0yHc6sDbzUyu+91fPcyavLCYKSpGWEoYCnMAmLQRQuUHco/ArYUWPebrx/z3t5ZMT58dBgY+ETtFyLo7Tto1fORvHnjZk0/yjc5FdDyumq6C0VyPTJqi2frxHA3YK7Gp/rsmB4mVX+58mArv2nLMgTW7h18lpOfgP2brYi4Nn0Tu74SiW0A9vhpna7SczUtDqNRoZqqqyzRpa/HK/LxEmZelGvFtRwgdxymJxxDj/xEgBDEVjHWjpRmSvpoqA6iVGSc+/YDfPO0euwYH/9dmJp/jXfW8XcNH/+ZBvx05IWt0LjRzffDtja5hqs1AQJUvy32YPrjgO0w0oIhROIyxwgu7GzmYj7DbKcQ62rU5CeZszi1FVmrlOcvq29q+6/H4jxVXzSMn3KZfKSmjh24fWVJOxF+QtipWQSA5XzPdsBKBiGCDziHoN9Gaj/rK0R/4GQA89JqzTg7KPg7Hk8NkFeDmp1r6Wq53z4lzEszom92IqsqXNn2c1rs2HfORgwq+Xqh/iAcdMKxnhWcXL+ZANsJ2pwDpYbph2bJ/O7FCM8/RDl/Qz3Y9Hh9cMVEHL9Uh8Z02jBIYU2drWO49lySM8SbKr7OUJwoA6cJ0Gd1AdkcWna/96ZVP+IQirSyqv7QGl1STVTQzJ8RbOKhgDqVKqrLlDV9NV+/acsz4M3CQwXfom+BRpdrus4ozuMj9K7rdCmLqUVBNDVJiJaP3OCggz3O0y034+daz8cEVExipI+dDTLIMQVScy1rQjYBDfc5dzZ8wszBTRQLLfAvPyAd5DoEl1fRshaOn4fqMC3H+zYrd05iosp7ZrVMtOMjgO8QBWJ+xkStabOCddGwgSuhfJiVzYkiRHQWEFHCoXf5Q18z8Jf7nqGmMyjB+iIFvw5gAYKJRbAV5vTnWF5o3o7PYh2PtE1qsosqJsip2datYRdFoN+5cCTfJblECX74899Vk9e4Dnec7fAE4AsMYo6088oUcyO6JTreA4CTt5sH2aE+McN6pCNdiMjwObxvegZGN7pBshSQ0ohF38R3OnyH5OTeYUfFGylna4/uQgCfge9jVPI3Ze8zawusG3n9P85VT5bu2HLfx6bcm+A5dAI7KMI6Ic3Qccr4C3TLUKeU5t/YcE4zUCwQYMKGn4nWtyzEqj/H14VC9v8Y3nCII9Bn/NcyUO1zDvGKMtyhU7OlK3tgLOO8czeM0Yr4ZjlLK890K0e7hBcBL61x9q/tq5H4YVRkhkUjUpX6td5YtGtX0mdrVa/Gf2YWHTLR7czI2Fkcxyi/eYfwKVOGvLbOueVKpBLJXeQvOA+acU3ODl2uez5f3Ao7Vt07AcXikYUZlGLOIp7TvymF+n1COKMhE1h1pMiVmvAFyimjmXkV1Ca5q3Bt/gfI2qWzsd0J65DHIOK5CeaxihMlY809nqxV1GqWnzeakVGYf38iVnd/ECwFVNpx7tat3bFo9fi7UKw/iVj9ndmhqP4GL3QuZ5S0EBoGEON+K9BgdMiBKKNwL8D52MJuwOCxknONhzaY1ftNx459GqRFmLM3TkibkLdccu8cZmj04J8UjoGosb/g4U71t0+rxc+v5LbcJ+A49DdhrZnmKjrSh7k9BLkVElMXa5bGa/i7ACQQDWo0sFp1P4t9aZ/eJCoehnP6907OLz7i4TJrQxmNZ5ioZSbPUd9vTgLtpQ6BfRrvhZZ1Tgkv/V+VLGz7MhDdvXr3x+SMaceMYj7cV+A49DbhhswMAG+w+UY3GMihUdffz/Fta9WE0VWWBrm0AlChUh6lcfMbF5RrVmjDGEWa+oDdK8aZ9Qs2H2Q3jEc2JO9Qrr71t8+qPPX9EG29z8B2CJnhzxBp5EE9CrLvC+wEd57aTAWClPHeq9Cm8vvEjjIKH+vSpPckWbqnWaI3ftHr80yw1YrmV9DQpxn5D/E3a35szLKjyZU1fTcd3bT5m498CEeNcH3qtVH/EAKzn7q2Rx6hyjG0Q7lzeA97dE6EbJLi5aQVxnnlxrKLQtbcCYvIdD39JIBytfcI4YrkrzJthXnQ8a1rnG93ZiQZzjHBiMk/jvC2rNz4DuiRvtIvnD/568giQIf2K3B8RAEWMyGFEDmBiHW9hhTEWAMXMnYXcOwABxE20qjIiazqF+ANc478KAYdctWO/QDhW9c1xGUfMu5LO5gUmmpcU1I0pRgmo8iW5r6bjazet/tCzRzZudPn0Xd4Xm9kbOytb38z+0H0a/lFW9x3ztgAib13gYX5Z7BTlOLM4zeDuG1u6B/N4Fwr3AjQoRkEk6ERFymKaREVAVIXBZq7pYgyva2w4LPJ++yC9ERrrfnf2Y5Rl4yiUxypEGGy2WajXDz/Lmql7Oiq/LPfVhF77leM+8rKl2y9bMpkd91403Fnc2e0qzxsaINQJ3/SV+5diGc/vB4IHeS7NrQzA3YB3+vcynHyPtWjhsSTWwce7spHXU0kAll0xQNHmNEL32hRZ99BSgDOpnd8Hb+TFfbLq7VBmQTjyGOS2UUXIQxlEM6MMYITmAhBRAEO2tOGr6fCWLcd89HlLLv/B8NTS0z7Dln+gdhYFDZ5ChEkabGQQwBg3xZn4unBE9tkaiAdlLs2tC8AehR4Azp48woZaT5bHU5C7u9Ej9cmiE2mugkFCIGTGyJR6MKSRZ6lROwEQFuEzr9j9pS5p3h0XsIvbuazRqN/CsWrd70Yew8yNx1DlsQgl4V2Pvs9oEBTFyMbyllVT8c2bV3/k+ad/7x3Z9094xkYbsLO4s+hGIkvc3cSlJGIkiLiokcYpFeGi2I2vrlbm3+sD8SCOizs4PuBofTuOM+AJOhpPKf8Nw40facC9lpm7G9UuURRdxKIEISl4RKXWcSq1JzgKxjmzVnpRMCM8gdJ9Exewi423nQN9q/qEm1JgEovwOHpuzZY2MsvMYMlk0hv9UO78oszCZPiPzas/8nwJ/OHx53wAuZ2lHUUhMJvrOioCvTFKNlUWbHfK2HIPQ9O+lk+Gtzavmjmm9g/T4PXDAoAj9XAgbHR4QvUCNsPFbPlX0OtIKzolqk4lwGDyyZfR/CFBrJ1qiVBk38memwskJJQ/BAD89I9jyOaWdWPViEbc5uPHPxs7xZmxE/5L1GWAClARxHZVOh+FPWTTMR99xeC1k6vs+urTcv6vuKvsSPDS7MCkfjaVUJ0MdBANk+2CZeWxyJ4TlmXfaWxrPxNkxNhYPBhBygFkRIt1Li7g7O69MGSvp3N/aiFCRaeQyQn1wOsgyEvs5/Y0O/gRAnrDRntRMDn7mhANFQjplwCASw/f5PPeyjjHQz2D5bcAXjRyxcgr/+CxOs98M8Ku+/KRH/lDuhQjrvxNewma+ZFwDnBZk7Eoauaupd7ffgGFs8wsIO0Bgbij24W3I7Gsed5gOzwyXtF5Xpu8ek/TGG4bH3BuEDBSvQBN/CtzG7CyKEC6aJGg6lIakz/nKZqDmIbypKGIAbC6zGQSGMHoACPkIgBUZJYrxB2a8nfBebx+b2bR3W5kdNRGNlzKcY7P9800aiPjl3J8ZGMveKD9rni2MnsZhtwdrQOgLMqay2WJ0Cs4JmpbdFG962QiYEEggg01G9aOV9nO9rMnj170uQMZoPCAgW/NHxZh1bI3WdM/VZoRECoiczCrAwikpq80CSpFuOYgi6BJachylAgjzWRpLBPl0+/kEXAODACmwtPim/17b8/R7y0zOiAwylEAN6BSzb0xf7Bj2Ja3noGGe4YN+rsoAGqXFSjB5IyUiYhOAGM9jiMN4WQaeRis0cjBoNguX95ZOvDaerC69heE+wfAXpT7mOmjMeg+YVnjPlaWRfSlE0XKA5lJFgBFkjWYfFWnmlyQi4C5jN6j/kpgFSQXpiHNMLoKJJSFIOOvMB1egze1LvijB98tBumcKPbC3w/aycNPQNM/Sw1/Jj3AmW5FpD4TUEp9wfXQQwtMttpAKMIRHGx4TlZvmhnKXnAgQMj9Bt9DdSyOCJ9lbqe5bqcAnA+uqgcxZkr8vZ4J7pnTKkB0zJppDElVbQP4PUR9R8T3UcQrUIVtKFptsF6lEHZFfGh4xw1M/oLcEhDOn74/KnPnVI+KLT2PjezPLAM4U5YwMTIykY+M9RxsMS2mABkFInBRK8dU+e724vzp+wvCfQNgDwCPbp/AVn4BG3aStLNgbHrSEC0kupQ51dMJKBMIF2EGNb1nFaDoPssQPhh3uS34CK+5RSdyPez2VHa7TYEIwF3Rfrgt9q+2Af/A2K4QY1manGPSgLMArPOGJoGyKg7luWbK93cHs6fWhNZ98gn3AYA1/faBv1uKO6za7Hzj7gjTRXTBUzn6APQAndWha6QsBrqBLL1D+VF18F94d/7N3XKHhkshnFL7Mht2b239Iws2DrZpngUNG9dVzwgN/AsG3QrbVZQgHSwClAhLNYB5k/JVYXEjd9cXb55a2Xh+berrqZYHDYB1We03FxtOuMv51lr0MOsUhVz00VUpYDADLNYzmFkPb4xSq+nRxcVW4RXh3fxSH3SXghg/fCj0t2cgNn65807hyNab3ED+CEyWZWSwtAQgLYJjDcCkSCPMWHGwmcet3Re3j2i+YV+qJnsHwJ7fd3b7dVzUfAnLXQXV9KIgF0A50BnklAZ/AwKMamSmbvUWXO1figvYxYgcTjn0t0f+kQGxn99rXNf9D7ckf1nV7QZIMpmBAi1xNCWAFkFRRifkZuX2qYd3jxz+Qm9M3IEHYA98j2o/zAbyC9M8WRmiZ1rhHlOaxdKYNBARdE50pQo9D+/z75z3PgtyKIIwVcbI2Lq2OleL8RbFSqwIGtgb2Wt18SBV5hnRootVvBo7un8ydfTibfV7HMg9ISJOgbBmxzAbfBsRRBkg63Mi+1WNFBOlPQdmhabtL/E+/06skQfEBfAdwtLz4STfPtK/HTPF3yDzZo69yt1scaqesASDqQglW/nqMNh8fQ28W1zivWUvrKcUcNi9innjjqzKMpXV+qOoUiDE3q3hJPqgaT0RH+L5eJYybLltx6EtyC0GoUBW+J6yzsqBD2JX97kcyDyJSJOIlJxODVG9yQvRY7os88Hsr4eubz9sdrHOATHBdZ7n4d2T2dL3jN0czCBH9ldawerp8wDFEPM8UxGehQ/4d+JZynAey4Ure/j6hYPXdf/DVuYvixPtMpWjej7gLAnWySJbmY/T3Z9O/HTrvXG/Yzq3xAzvWQOOpvQHfXwZs2YLSKMUZyeR1NkRRkAhxGaeqSjfjw/4d2JU/nYBPonYuNFho9JxUyuzJOu/Rro9sHQCJDe9OX9l3FV8lYtaGVMxNDEXxDljQmhqV6UNNU8dvuuKEZDCpk1+/zRgnXDOH9q5c1gUfwArWyIFc+wPh+wtgjGl4UDg5VJ2Oo7HBAAc1pHu7juGdwfl3Dv8xkgRtxKr+KDKxo0O69eHxVd17lIut+9ZQEsxABbpo69bJNJYXxCBDeerdvz+1C/9/XA6qj1995tH6ObNBiCWjXCO+YFBhE4Bc76n9Hr9VxShKMDlVBH+Dh/izsM82iU2anbH8Du0BEvKk+HjkZDbia9c/k2Q3XkzMUjhQ90/cQ27U3DVNmzt/gjk9nQRD9+GeaxfHyD5SfIXzetnXsPlrTFMVCVQN1FoTu+x5NApgxtonD5wTPWQGWYX7Ck3yJuNfEHhvmrZiulL6NwdYUUlMwMdaKxXjiJlKLPcxyJ8Tx/y90GiZ+iwDDrm1pnf3z6Ri+z5zNxZQjhWjRwWAZXxByrLJ+Dsxq+wAcR9kKHbfStb2dPQsGSXYnk1SnufJoq3Yv3g1QeKPXKbuSAAl/8cg92jw4+U43hUZXCiEYlhaHKIFKgY3GAzK3d1N04ubf7Vnm4+u9nIF4Abnl4H37wjUFTqvZ519MNYN8UERCNk8Q0AY9Kch+GJ7q16xahhY/FyLMu+x+X5C2LDjlWmgNguUZUdLLU/AfEisG4rnejcH8ONc6AYWBWlYreSsztwqX8Vj8h/YF9sPwNkMsWHYwtBXa7bdjInWcS3WtMRqlXfnJk0aVwPLbaD5O3h+OX1q7Ge4eb84T0GIdHrUXAOEmKfLt+fUCAAirDMo+hcgW7+KUDElrXhsLvDe3fq+yZO5v/+/SZbmv27z+KSGDpFPlSF1mISoJOZYUZAhS/2f9eal2Gmuo4ZLZL0AzA3EEKcKQrnsRJLm+/klvL9eOfOZVjPgE3yhx0IN0CQGKaLD8bp7g5684Akat5QTABEVOUWZUODKwbW1K6c23sAjjNgRI6y+zJUIGiQA+QSP0wEogHRRVoGBPsExjmVNOdhpP1G5EAK6xmwsXoylg98HUP+T2MoiiqL4U+PN/+glSArwsQKAy7XBN+OkeYnsFEO4zCs5xUo8Vw5Z0aJIO62wuzPj2NWuTLEdqfEoH8y77z4m/jCzAOxjtVhFyknt4Qzxy/6vUV8wVoN1ptt5kxomB1A7QBlmV8HAFi7VnsJwDrBM9E5BgonqepIIut94UDsj8UFREMVYcE+u78bvW8Df89jnAGjauLj3bdy2L3fZ1zK2K1WH6XsRSfRdhnws+uBmRkFNBu5dlXfxbZrXgrJMIKYgCuHs7KPaSK+FQN5VnYVrpkCrvHQuSeApxwhZ+2ysNxOwkD2Rfti8TysZwCpfgfh4SCbUxNZqPjZVA4x3GAaay8dldbMnV7XhvfSBxxJ7+RiOBneDQJFAGNKAVlIS+3SY8Hko4odoe1/AlCJ2XLI29w0hmKMFd7SvTvvGTdhaf4coCqrgRji0uiWDQHPXOn024mIa3YpWmYudsvrMVM9Ec86uo2LkbSf5LADhkuU41p7mabCd6zZzK7bpeonu4SnDRuOXkKERdEHdiqoyuKS7E3cXP433v/7QYwx3pazWfZK0vZPVTv0rdDudgj5lBKcqwFTYjB2g0KMJzYv33FMP7i7xQC8rk4zO92FloFCTJnH3qDD/pg0wXIQ+A3uha2HhQYcldWddgEfmFnPI91XOWD3zatOgWb0DzlBduEpQrsCTv2hMLEzVb0jvWEqnosnti4DKZzBstZiAc9midNY4NmcUVk9LXaraYOZm6Du83PiJx3DhScannCsGTOqMVOWXOyfjuOXfRmfnjkWPEz8wrrnpLDfXxFjvEp5RrLH2Uz4qCf5E1KwZmORsuxOtQ/JvcgDbk5/L1YnQE2kfnGDAtMiwD4nTCINUnY5xhgxstEdyoPB+4HG2Kjh/d1/xlD2KlhEVFkWDWVoCHdqGB7acljdoH41BbhgIeRZzuvia7S++XEAwEd0L6wKp1qW2mmjK+BaNhMm/SY8iJfaRd3nayh/t3WqEjNyRw6DD24S346SGmA3yGGmW7DZOBPD8as6v3wq1nHToZ+4pmqT2uFE50pmPBEFtfvHTRNZBXrAD7dWdPc6EX3E1vSODivBCkCoxxXX/IO6+iGrOQjQ9T3bfUj7e+tZ4ZWTq3jX1nu01D2CoVvBO2seCb/mCOLrE6bzriY+dT3xh50AA0KVZTl2FhdiPH8lRmW4e/VYLI0fY8ulfpYMgMsRFgFA8Q18TQ+PD+R7+OXivmEoexbbRfGj7fBHVRHbJSwaAu63HPjqhHx3Z7eEaxyL5boIm9ovBvlmEId6zwvrKOG6xHyazcHM2bkEIPXRMsQVN5dzvnETfMpIKvEaFwkxMR/6Ob+IOdPpU861KDtzTfchCb4xVvjPqXvhpIEtGHKPsNAtsgZMi8BXnCBccBTwmqMAtCP+cHUAJxQh85gqr8XO6un4GAPGGJHHZyI3w1S3g+luiamyZLsosbNbYFF+fzSq0yFRE9n/wXS8BD7LbRrh+uuFWABvOMJw0Wri748hNECXo6xMgVjSfBM3l2/EM5VhjPFQzxeSKufiaveZ6LMIqxbd3PvcfAQWYAweiD6lX2pOYs8d6D0219vQs/nQzO+NscKbpx+P4XwTB+0uZFnEFnzRJOih73eAn5bAjzoACsAHCtGEygIm+GQ8dfBqRBHv0ZEU7sPpIMAygGkPu9IyaDqITVsLUjiLk5qxJ6DiBOAsq0yoDD8uiF8WwLfrOQXdBiz6CHbbJYb98/k38QJ86tpVdQL3kAWhVfDcPfrFHE5o/axFNPYZgFGunfJ+aUyaovWmO6ShIml7I2BuaTLda3UIaT2DWcrvvaV4NYZa42hgCFZVcQn8imPFE44WZeJnfkfd82fA238JcJqougyyLOPO8A94UvZFfE4NkEKzuj+a+TJEVRB5A9NUgXB4SAp05PEI/lSd8AI1nKukyK7wxquEu10hfGYroRZx7FHEylU0DZhjuyowaA/GESu+ggu79zxEgxPVeYTBOQYZmrODbu4kZdK39x6A9bhbqpqGBciq/iDE/l/qj7YBFHlscvIPkRRMb0DSM2PGt4T3cFH2z0BRmVeFFuwOq4mv3xn44QnAuiMBawvhWsh2AmwjIGvk2F58Mj7J/xs2yuHKi5M/k+ERagCAAiiBKSua/kugUwmKZ+DRWNUjdeLP/Psw1X2vFuWZilhZO6LcFWFBuN8y4UcrA79xlHDsClA5vHXKgrmdxGH3ZXdh+WisY5U04SGSYTBGbNzoAK2OoY54e7iMvUxJYqpEACGGnXsPwFlf7uoa4QKqPmObUo/8bIgRhO6Ex2hxit5u4xM1uqlOLv/+CNy9OB8D9lQWZQEn0svkgCUmngRgyIBjciJWoC8BdRgFl2Gi+1tc130WVE/eX/qbWFv0r6EIpfKsCZ85+dyrkXnmmYfPMi32VODn0MQ2SMRnECCZJhov4GT4GX0zV8GYBUMMxDEkhgWdCGFpg8ng+uhRdkpAS+OQfQpbqucmhnE/9XDbujQCBk575BEyO16dAPRj4J7O6/tojAJiGa69MddwD1FwrWbjwM+tXmarXhXEds8MVQHOjoabORXQt9OErNtoYlUv2BjVKVgaNmLAnYpQdK1lGQcEZIADcekfoh6Zg8dkhv+5EkBHqAoIJSGLJXYVT8ULh7biKDmM1Vn8jXIY4fswPvkDDDTvIPMlAgyoGAsADQ8QJa5yX8cjUPXLVxtkOIuTulBPpoubQdesqiiW4Md2EOc4w+8D9KOdTKfWADM5hFhFglzm34xvl0eLfDUE3sYRsgGKGO7cw/J8KWfKCjCbuwKWfYayHLtVaVX8zd4DsG4Mt1j9AiFGIe3orVN/9frZfjI6IPM5MjwK4Lewuc5l3Vbg+7+TazkQP4rcHSG0CwxlWbWEwFIBJcFpgFPA538tIQDoACgBFQxouhzbw8vx7KEt2CSPdfUYskQ2TUAcWfxjAD/ei3Ax1u91sb7YfjGXNd+pdigQ5OMu4j3tNKGKQZAj4gAAb0AHzjqIcaYoMZi/il8rj9cb/TkYY3dvWx8PdC7QGt2HMSNERdOsSuKcEXvMPV1VXut3da+cuhkA8iZLVaDwUC1x2c5L4e1oqQqgIxxBuNT76yOoRqTLfET316pad8c4buV1WWK9VT1grDwbA/F/mLsB+lhiaXRxlcN9TgRfvLLSNzqGN13mgOsjrAqw0qEqAYUqIG9lnAjn6xz3mP77zYJPeKdO5hK8Eq5zLDIG0At5jMrkmDMySwCCR1QXF+LM7PW9fAUA9ADNLeX7MeSfjOluCW/OmaAsQt6gYcNzlgc+0IDXTRsuvp5yUxGxjBUGmzmmwkX65fT/h6cs2Xark1x75v+baA7etfwxmjjRyliZnMmFemQ6CQomBg5mWWwXF2wfbDzi5kbo+ZvMeCdVv4sPn/g+rHGUwlQE5BCZoD67uM0Qq5IDrRPVKZ4ENP47saERblXw/WPxUg6418qVAlUpN6cGkK8U3nMkcbKEv1oS+cNVhq9shdQFqgJAiQife0xWl2naP7W+T+O8k/6WmWPYCl/GYnck0ARcnQxoODBHasjK67PpAKzAw/C9Urh3/vq+Jl2LgFGZduC55uI9led3QxHL4KIzZ4iOeMAi4C0eQIw4ZRFxRocIbQARHlPdAgONh/Eug1/W+TvPxqP4m3la+tYwv2Ro/KH7BFuSn6jJdkGYY+JkYc46OvQTJEHfqJ9yAKq9S8MkOj6i3PlpP2oEEPr7ySAhbTNSqoooiGYvwYjyZMIPtsNcT2Rdz4BXd/8JQ9lrqSqQjHA0EjAQoQCuLFIT6ySInUVNXQsAyjqIqyTs1Dl4PrdhPax/t25Aomq1/GOxyB2JyWoG3W6JTlGqW5XoFCWmixJTZamZskC7KNAp2pxBRMOeAIlYW9+IpHAqiLM4Gdvh6VDowtcho9L5nAzCTB1IXtmzQ3X7NRw8ZsoCTXd3HDm4CRd274l1rG6VNE1dd8XlarrcvRzdqHplwdwSMfqb7AWPbiWb6X6hl9Hb+zzglrURAGLg51G0pwh69RM+c9j2MQJRDmVZseFPNpQvTgMrcfCSqD1mxRjEvwtvx3D+D6y6JTyBltEatTaKQtgGPPly4OUTTo+8yvTjKwDrArEiEBiQe4+p8u/x4vwr/Qh6Tio0VYTw54gQqEyig+ggpAP1EZP+E5CpKIEsnIqfdE4A6/opgERG3eTxZ/l32S1ehqbziIwxANYlfryTeMSM6cWl4SkTRJis7ZFLdVVm8Oh2S3p3LJa5L+Oi8s9vJRA6kLE52H0FF7u7xk5VRsJ0Y10XYmQro7r60fafDX2vNr/xZut6N3uhxxj9wyY3otUYiXGiBL0jsnr+SwDhQTjEhkRnglxlXbeu2shvYY18akg/wOAbY8SIHE/E+zCMJ4EzhXLzXOyhoZDMYWWpIO4IZQQaAQiCTXmoLaiKgXkj02R5Ps7NH10HMWG2nFn7Lf+yazlXN36ORrYCVgU5kc4ARyCPtdk1IFMaSeIIeAUM55km8Ezcjf99A1PZ9werj2PIPQ4zZYEMno6IjZjeKxAMKdaIvp5KVTqgikAVoyzzBEtO6Clxnf/wQTPH9fv6X888IFuVbWIpChEwmacpNQlH9EcICoGL8yxuK1+ya0X++j3NlL75Ulxv/5r0ZoRCUDD0Jq0D8/I+DKJiBRibMQ8fxWOmj8YWVmkl1wEG31//fhAnleNYjCexKAo5eg4ZtArITgZOuxvgjhewKHkebhLItgO2A9BkBApF0Hm1qyswmT0dErEBYV6kNl6fm2WN+yPLlqEK3ZSNZ4AYINQH+/+VGAAERAsQKjD+BQBg624R4FoESNS0OxdT8bfwLkOIUaXgpgE/JbBIE3fjIJGtIE49knDLBQ0SzGmMoQKCaZgfsm9Wz+lrwgOZK+yB+nszx3JZ9iFEeAUpdVaxdv7m7KwjIr15TFfXVzu7H0xuzIa477XgxBa26gtDX0FVbLJskQMUYIFk4NwNqvVhCGVJ747l0sancPbkERhnSHNhDpTm+8MiHL3yk2xkZ3O6W4jwzBwwaBg+QbzgzuRPjiE/cwo4dAeAOaBSqKaBOA2gC6EyIRgxUT0TL+N1GJ/j993A/3EdNMzQzBrIs4zNPEPDZ2j5DM08QzOrH/uMzSxDI8vQ9E0MwiPElIQduWElH+MwPJJbNROfLkmQCRGKgaiq5HLLE8PDwOeHhB+3Ij6xTFw8LCJPM1kQJFRVpSH3VvtW9apaA9oBAaFq8P1oerU/LjufmT82dmOpehQVAEQCUaJUj6eWgm95uqp67/SJi69LpN+xmwXgnoFx6TgBoAp+zEetM4CKkiDQqU7+1DGHIkQ5lmXJgewMLG9+QU/sPB4f5q/qyHjf5gD2wPckDeGI+HE27KGcaRdyzsMA54AqJ9YsFR5MYKIrPKJJ3Hc5cdGVgCdRlXUcVTFowOfYWfwLXtq6qE/T2l163VzkF/Tu6kVo4LF0was00ih4EVkweF/BA/AxiohwEFrmeTV/gGv8aH+Y3o29f9IwX7bNxZiWZmOYKEo4S4kuCZUT7uuEhwRgCsCjnXBmk/hSRjgTYqAhSpgpKg3l/4/fCgMi/x5SPUNtH8/1BhBklf2sezctdR+3hrszZroFSF+XJMTe/wOIZKKGe/OYqXbEyfhfN/m998oHnFtbHWfgIyff7ZqLnoZiZxGNHi61hJAZ4ARlATADlUEWA1uNTGX8g6r4HLw/+9/ZhDHCLQZir8H9yVqOpfgMB3E/hHYBZx4NQi3BFhM6wnD83cTNxwvHUvgNDX/6G+CaX0HcJmgaUKWARiPDTPwCXmwPx0YQ62/D4Zi9kbnjAI8qv4CBbB1myhIZHH2EBgzHrBK+OhBxrAm/hHHdtNPvr4/gjKCyRzuRBEQO5RkmqnfojOzcve5DHpVhLaznR9rl3SdY073FMrcMRbeQg7d6X4slPgpIwqVp0qCpyhblObeVz9+6In/zLR1WecsaYsY3CBK1A3+non0VfJaRMQrE7JqTGu89yj7h1G1XBFZZ03+CTw/vwpN0VNpqSc2ubL0ZczGqNA/6HC3GcPgUW7gfy06hjB5NAnly/KMEdoTLfwusuwJ42jbiwZcBV18JcSpCBYDICOccutUO7CzOBRjThvU9XKCNcvieMqg/8+Wmj03ytR+WfmeT/M02HZHCBgjrGVSFc9ANW+HMISJKALvAFTsNa2YMT+saHjplumYCQFlPp3L1YSIhh4miwLB/Nr5TvLMfed6cOe6taFVN3ljHKv9+587ut8VHuCj/MGJcpm5RRtBrLuVKc64zACkGDOZ5uav7la1f/uTb9tSItPcaEECPbu8evvNhbA18npoJATI5T8KnjZYuAM5AecjVJSZa2vnWyLzKeK0c3oFdnfPwkcFrdkurGE6FMF6XAk8FMYKIJ2MAw/F8tmwtQ7dQE16LANdyYKuuIsTUMcpBIbZqr7ggrKO0sqRrQsWozGeYKNbjlY3xW7WSsKdlOrW2cF8o/zIu8R9DWZbIah2TE7EV0hyeysEqQAqkg3rrFGIUFABU9ezmoTzHrvhBvcaego1QP1ocB7FyM4G1KRCa+5kubp/IIf8M5/EcLPJDbBdl2tVSd6V7werUH4m0QyRpwMjcGBknqq3tM7vHDv96b0qF+zSi1x498wprtf5N5c4ikp5oJAD6AJgD5QAX6zG9BplAMiDLMrUIlNV1qOyzquxjaOOb+BB33OTfOyJ+nAP2WJadAg3n4xKBw4RWElhZM7W3GzhNoJzdb6iKiJWAEIHSKjTyXJPVG/GK7IV73i/cXzsW8Ybq6VyMx8DHJryC6JRSO5WDI+gsIA+Ur/Oy3hE+mJxI+Cu0016Hh/FnewRhLzWzObwJy+x5mO4UoPMwgnkFo6DoEI1AFqlBALklgnpX4AyBEr222QrL8hw7qg/ojOxvbvJvfmP6Dm4gvw9yrFeuR2JxtpjTFYhYysHJUINOtQ5kvdowaV4DZTRxMPPYPvP4qVWDH9/bOdF7Hy31l9N03uhajeej2FlAuZdDqg3Tpd4RF8G0lSz1kaTylZQhwFzOzAMVoFBcA+8uJtzFiOFyBl1L7yeqEl2ifCkXZ09Ctza7iw1cDsTVwDGniaN3SEX8f76KuPzXTrZNUDumok+o++NjCPKtDJ34Q1xi98NfoNyj39e7g99ejHIoSwmaHFBWt8L2ekF8cmKYpZ+B6WfK6mrlIoA7wtW63t0LD8PWebXhG/cHiYvRZBm+jtzuiU5VwtHJ1atrabAMCEuAOy+LfKUDCgH/VADX7IBsiohBdXGKJZbkDWxvv1cz7g1oMHexOCJk+TEkT0Ie7wXH09jIliMD1C4AqqTRlKIg0OohaL3r10OMAXBRRgtcnOfV9d1XFKua/7Evuch9W9NQL6DmWZPvtOaiZ1i3XQQLTg5My2isBmDdQWeqAUjI1fmiNCvF5L1Hg6BPd69C4n5pMgi5p6FbRYOhCWCY4EoC9yA+f0/xYUo42hyJP/sREX9l0q6QrkpwgCR5gNE6moj3x1jjx3ukM/U01f+bXMUV+S/hOAgqoAEmwLFONse6BlLPxPZ1RsAA1f+mscKyvKWdxTNwr8a79niBesDf3L0bWvYtE3NEMfpUdzAzqAW6I4DNQ8IDQvoanzbgrJ2UbSNiidnBAUREo+E5VURkNA1k6NduAsCiAqQy7YyDpaHP9U1Vg87V5cA0io/1KOYo5Aw2lOfx99W/do/OXrWvifB96Mqvm89HNjp9cvEzY1G8XY1WTotpA23f51ZKFM0hzEJ1KkQ1ZT3KELoBnW6J6bJQp1ui6laYqAKqSgidSqL11H6axAQYxeMjgZCOE4zwDUMEahouwAAwMMJyp7ZegrHGj2eHD92MbEglRGs1HotGPgQpwtGrd+lS4OdE1L4Gdjvoaog6gB4lBLqz6gR0vEXUrbWNn2BGL0XLeRgC5qxMFpPiXR3SbnQAOCFSRkNkGplC1GGqnKFTVjCm5PtMWWGyLLGrKNAuSgUFxF4pkUQkOHfURn+n62w+RVER3hQX5Xl1XfHP3aOzV0Fy/Zr3wQdgD4QjEaMyfaLxnFh0Nygb8GbmDQr9gsKcyUm9okk9wlrzqV9wgDxMjl0ZSrGuJJvqSwlfN/tVQLUN+KddwLaM2OENYzsNnW2QC7UzHglUCGpkGSaKj+Hv8/PqfN+eT9KGmrXi49MgJY23m70g5q6XxXy+ZS9Lpvr8TgfAxwfja+07gYz9uvBNSY+Cvy5/uybCxzXocyiG3oJpV0GdtvB/IzXhiOsJ/N+YSBdOEbKU004aSwBlaY2GgKp2hghf17Jnicb1xVEfdZjDeOrVHFSxkXuZMWyfObdc1fiHpLX3vZd5P+aSUBiDMLLRxU80x2LZeYIs345mMyNjQD2kZ/frMw+Uc7rpQQAFoDYAX9/mGYAGgAGCgwmEoRC4DfrgpVGn/QI69RfQey6N4vURcQZAEKAYlZlXu/odqvw5tzQpWptAoVWeCW9nolNERLl0bdhPMwlMV27edyHmxJuz5jyqxGA2gEH3uLksoz3cBCnt1XXPxUy4ipn3FGMaOwhwGnrXhHDaDHW3GafxCQCdiAo10HxMh6n2vzVLFavi/Jtmd9xEzGsw6j1rRNBQI6+qeGXYWj06rhx8x+x2pH3Po+5niYzCOEIdmHw0Pm7X99GwN6I58HDEDiAUib06qzQEAiHW68cSwxuoUwhTqI0XgSaBQcAWE3FQjC3KRSIWACYj3BXCtdckm2QxQtMAZxxUMamAwIhdOgf/zutx6S2c1jpe3wuN+GQ0G0JRVgCy3hQSzrtvehHh/ItFcH5mkyBKBHo+TtBrk6maM1n1xmSMEafKYT3/oM3lOVzMC+qSgyARHcAF4Op6qbeBKXFohPNESONrYRVTQBZrq1BvI0UJIKvHaPTHumj2Y6nPcE6N4HmWh0FAM2FcV3RfhNMHr8GmA7O4+sBMZqpHueETS34VP+wfgW75bIjXqJXnNO9IVICiNN+apQRTYnhxolb9Vmu+AQKrDOEuhM4E3D3AcCyAoWQSwi7AtgLueiJuFzCJRK+vGJTlmWbwr/j37Mv9CVi3RH7am4kDYgAu+aqIaStB3Z2vujs/Mh395xjTEErEFEX1JngCaPUpq7M37p6kV6pbm31BnfA6LM49gpIproBQENYmrAPEMq0/Z4MIi4lsGYGlQFxc/1Xj7I3i68chsffYLxzM2iuKEZGVstzH4SyPZbwsbiuerOV+PU4fvCa5CAeGeXNgSaOpjpjKPyNTR7LZOhcWn8Hc30ESLJQVyBhdZTQjYYxZACYAVgY1A5AZuNgBRwnxJOIB9wZesyxwiYT/miDO+4nJLgfiRAA7yemOqurhXS7ERpahU3wVyB+MU6G9KrX1qgb/iaO5OLxbhofQOddbQZHGcNT+aN5vS0+RbxZTGbJ+LiXiExVOXpdiungmzhz4xt71c9SM70XwXFZtQdPfB52ylIsuRaqWLL+PsCYQlxPPa0Y+14TtIF4enL4+AdguQVVNwu1d9VD7t728niHCGEE5tBoOLQBFuFwRb8HPJv4bf7Zs18EYM3xwWMtzB5SPaKXl5VPVwJPos3vA0lR1xhI0i3GmAjsEM0PMAtAwcLlBxwPuPsR3TxHvWSamVMgN9/yN4ZLvULY1JLNbMo2Kg0XAUzFOYSKcgde3fr1vHWRzzOPbdA8U1TI4BaADZJ4AM7R8RKuKUGVgM1FRs3YiB2YeyemoCGsZfNnBF7MfYoydPZrem0vNfEmnckn8NhCbUqi3V1qqNmVCHCLutRK42AJRE5Z/4Az3mSaq7RC6PQBydrB4VWtEo6HhgQFABcAYv8MifDBum/kf3H94+9xqzYGGysFh0o4z+TlrNjuMc2sEXoPT9QadhofQ4lmw4oHI7Xi00cRMJLxLU/bjrDMvAzyEJVV6foqGRSKGDIKrqx113rDPCG84jxm8AK/Pf73vpbbaz0pO0I8OYDlu3zrZZrvqfsot1f/Rcv82TseyTgcBJCymDvklMXlVkwIWGzAUCWdEWbeuaTaMT//jAVaAcs6gG65EyQtQ2ad1mm1WPVwouQEIBwN8B08D7q5R1sDtzoy29d0ngfZeoSDNAGdUFpMGHAJ4DBBOJp5zD/D1S4AGhQ9Vhqf9CKoujdA2gdOESgAKAY1WppnqQ/j37EkHrM7b2xOy3xbhAIxcqzUQv1Z8XEuzx3GyW8KZgxPoCQwAfqn43gHgiSZ0IbwYhrdNG9yOgFhCKS8758oborLMY2f1fJyev/kGpcHd68WHJwDnyLOUYQcidmAVh8ovMI8niyHQm8ETakQgN6BBYFkEjjToOMMpq4UhB3zregK/E+y6CE0IbBsQFOWcU4Ur0PH3whB29v3Q25P0/OvPTq/iqvxieDsSIUQ4GCyBMC4COATcPwN3CvhpSXAKQFdSTIHKvAwsJDSMRl4ZrwwPw4Mav8bFcDjj1ttudSsCsC7wb0aOpdWXrOXvjzBVqemMuaW0SyuCmUF57dQ3AFtEhIFUCmKHwAyAdgTaBLsGAEHOec3oz/Cf2Zf2a0GORIzDEk0LwIa5bkUi5mJkRPt5vvddG9aa3X2jfHgc9J9HtyphwfVTV15AQ5BPlBULQG+IGkww1m7LnDVbUIxY3PCYjj/Rz+wBeCymsKEmYtx+ADhbP8Yjiv/houxJDFMFGt5rEYElBjdsqIYDkQGMFLuCugJCXQw3QRVTNFfVUw4CK7XyXBPFf+H1jRftl+ndE1vl1qRn3Zz0WDPfDG/EkD0f00UBB9/PSzrB6rRLqCsi5pluap/8ZVcBsWQ6jwAQWWEoy7Wr+ARObvxlMve3DlH31gFgrzvuz7v/zIH81aZdhXzm0TLEFQY72hjvLKy6s7AyFy65zoCrIF4nYFeiGyG1A9VZeoGRAb6RxbL7XfyusQZAsc+U/150OqoVWBFfyAx3AwOQy1Ih3gX5qEQwcISL6WKyDiwcIC/SU3Am+ODgKcEIFwEn0bmIij/RZfZGPI7b9hmEPS0N5Dwufgst3h1Ft4KcwWqC6hxSBHNCiwAMAqd4YGcFXFPV9K22UoI9GiBUWprn2F68BndtvHxP3WyHdhR8Y+B7aPtp1shfzWpXIQ8PA9QgbJEhngA86f7C65cJQwIuuoPw14uAyYLgdKLTo6jTdClnJcBRoWpjhk/DONuJXb2PPRDpyh6FpfEiLLZTEVC3WqaFFzSAzkFZTUX3rk/F6lGwmNX/NgDepeeI1LDSyyMuwdmw6ixs0kOADdv3qW8j9RkLZFtfL55B2ddgzhBZ75FW/54ypnO8ZBD4n0x4qAInPfFCT3wYlC+BquoX6j0nuiWGGy/jT6sfR/J/bg0QHtwdFSNK0e+D2+vY4NssTFZQTMwyS63ucRBYdBzwr8uAlV2gKoVHZ8KTVxMaBJyfrVHWwxmAUlHee3b0ary18VOs2Ytqx+5yavJ32KpezkE7lZPdNjpliXZZYqYoMVOWalelZso0BaFdlpqp0uP632gX9WvT6zHdLTHZLTFVlJjqlpjpptde321jmb87lsYXgWPx5jYI7Tk1s8njAfl32Y5jWJR5BMXZ7sS6RAlCOfgUDz4qRoZIrATwr45YkoPBM5lrY0pqS4Z2qDTEd+CnxYPA3mzCwxGAvX6ONe0TmemjhplcKiATU4UqIlEfxZxCKwJlFKraK1jSn3o9y2JIBAAFZK0MU8UX4xuz/8JGOWzBvvt96xnwd1qOLD4B3TKCyG9As5IcUg92v84BwMFYPzc7qjdNS2D/EHvP08Es42SIyPQUfE5DePC6ap9bKNetDZBc/Hz2b9jZ3YzBLAMU5u1vZsq7LK15kyWJQKCplDuXpSlnsppF40CEAIADGOLH8f1dd663n9thBsBRwxiEMzXEPG6kCytRdStBpl4YJiFGwXUitv9eePM0kDUMSzzwM1Dv3wpwSggF5oy1YQSdoVvt1K54yxuLbko2JA1kg3g8mvkqVDH0iBPz6FW7/1dze3J2w0+f3tTT3HOn9shUhsBFbjWOLs6C9uca1PPxxhg103gWirALzozs/fU0xZsl8d6S+BUNw5aKNG8Xsa0EfJVK1ux98JQbNHSrEg2/EstbG/G564fqjA0PEwCKGDk1eUaLdn7UPP/EyqkSco6hVn49hmM7ShNBdqU09gNozdXU/7fV9ICfE1ddEoHrIzRTAzAysUF85tSNL8T7W5f1R/Huq2xYm5rmrXw2SwFiorLURFoF7FahmQUT5xFtbwSoNwLauXVYNty5GB017M8sRdbT9NfyV5zGKzjgXU2UACIRK4Jt4XfT1AO71FMq4qGVw4auwWaoWDHV0CNrImtdADI4zHQLDGf35CnDH6g7H+1ggPDAo3rNJo8t6yqs2/EWa+Z/a8XOQua8LNGvZEgDGH0G1ZQrLjXgSIe4tA6L2nUBfZeAGUvpgqiAvJWhE8f1Vrc+pVz2I1XQy6n9Q/lncZgXIVYVXL34m8kvkou1r8rZ8WuGWW6dn1PQr8kHKSip+XdGyKmmtLPXQgmYi2h5p+3Vw3FGdtH+1VlFbNrssG5dxe8Un8Fw9ihMdUvQudQ2oFRnb8Y6aLJ653GdzoJqHj7S960Z0dFF0FBhuJHj2uL1unPjJQcjKDmwUXAd8doDp16OzP7WutsKKfOa3ag9yzuLESgNbNfaoSP4a9OFk4hY1rm+CoAQRe/QKa/SRPd59SyX/VuIXSebY6P6W7hm4jTNuR8Fzb9De59buFlybf+xdpuZPE87RiED2YwvFHARsD8jjSlsVoREbZ55DjLcm96tRJQUa05wkSaGu5r5UlFgqCfDUbPmdy7Tm4BMjrvKEivzF9vl7Z9E8j0HGoQ84JrvPhOPcwP2cXKiVETq4HAAXepSS3RxBzqfMvaeKW3hfcqt9YY/1gEIowFEUJZn1u4+Nry7+en9qnb0AqQxRrxcp9pwdTEsZuprNqUP4GYbjeQIZrNarUfJ6ms9j9mmpLpnNlUn6uYszmrAvkZ0RuTsanv4E5zR/Pl+j93tadGvTz+eywbG2S4rWbReS4EsdbmBTGwk9UFWb39hylnWjUfytcaMFDITMknbZv4CJw1/4UAyYw6MDziy0SXwXXM68+r9jJNBMZjYi3h76x1S4oyak1IJESgAdAG2BXQEdAkUACsCJYJcnmmm+98HBHxzvjcHivVs+hxQdcNbsccc6XWC3dhFv+ET8/YGSbOKce4+l/SgxIBv2LA9HkBahbpfqqQmsD5g8GPYVb5Xg5lHROj5g6lZK7UVMM4GUCRn84uY/Zy9bA6MRIgA4bli8EP4WecuIENa1XBIAFCG8fUBp08dhTzbaL4zCITY2+eunmrf3RLNabei6h0TAfP3EUdFOJ+hXf4CbLwkpXYO3AB0urJUE0wNPP19H7GfddScx7ixx3MZ0ZhlRs/5fc4S4md/R4gUhQEwNY4CWHsAvtDaei1Ee/rFmK4uR+Y9Yoz9u4Da/a7pbZhJERb7KcTZkSvpsakMlXK/gkdk/4tv71qOv1ofDsSu4/18g3p06ynKmbc/apnuaLFbAuaS8utpO9bginM6rjgvgqyHLs2uAlNyiBUV1cWz8W5Ozkk/7J9sSH0ZsZo8T7u635Jr5kDuYbmHyz1c5uEzD9977L185pHl6fnce+WZR555ZN4j81557pFnXrn3yHKvLE+va+QerdyjldX/TYcGfANbq2/rD9V5dXS5/yaNFMbHiXVLd2qmOrcOabXb/T/fb9Ws+6pZpZ+uzlytaHSY6RQYtJN5XOuD+OhG12ueuu18wFEZxiA+YOu7rdF4KsP1BZB79btf2Hdok1/FVJ9kql2pLlHR1c3srEmS3iCqUqOZY7r6T30oe+kBMr27f3fhlEtyPPGk+8JlTfgKcLBUigOQV4LzqeunCSIGwpyQQ/VrAfNKPmAF0KeQudEFrBLyRgRhyAKRuzTbInSJ3AuZTeLff/xtnHfGgac+9QgL3+q+gcvzF2qiJixYrdlsTsBU+30wApnSVmiy3tBbR8XGNPeHAOUqrMhybJt+q1Yseu7++q77DsAaEO4+2x6BlvsctbOIgGdd+BRiyiuRUK/UY6zXvfZGuvXSFPXcDtbt3M4q5XmuKvxEf7j+fhg+srPvRIM9VEJua97gwfgMPcLCEjS5ovo2mu5UdMsCjr6upc8qhh4AHdM8H6NIpt72XlqGvZSUYDLII6iVZ9jWXoujB7bsT1Cy72mY3lZ1Vic6a0BBYbbqbn1dnuZb9x73mO6WtH+0ulWwnv/Q892Z5apC4do6p/rCUdP7TDS4JSarRxU72KuOd3//cRwYpvRNfa+NAv6c0/pGcQ7z+BVkWQNVVcD1ypt1ND+3vZSW3Np69h9I9DVibzU6DVSslCODz+8EYMv+KLL9MMG17T/z2uNdw3+FjcHVUV1QzZTItKouk/p0lxlSudRUf0E/d2hRog/1Bt/EcB073eeG/x382EEwvX880ku2f3368XGo8Ta23Ip6Ns+cIUP1wdkqN2eXovaHEvUoCYz1IKad3St1zcyDcMrSK+ZF0bduHrDmR51+9bHWWvxwaHIAoUHIAvIyIjoH1xBcUFpdZz29G8BGhEUPq5IWdh6gRWTaGrfGzdiy6NpDfHP44SE9H+2TW4+244bWoeBQ6l2ymDRfafBOMJMhIvqQnCTLEF0JsHKGBqIPKT1hWQUrI6659gKccacrDgE35iAtpBmVLaDnAILwYPmv+ykHoBRHAaOGNRsOzJc8Amn61oLmO5A+YYREbN6P5UG75yk3bIi33cLEBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQBVmQP3r5/wHT75mbpzhpgQAAAABJRU5ErkJggg==" alt="ClearLanding agent logo">
+    <div>
+      <p class="eyebrow">Partner and customer overview · Release 2.1</p>
+      <h1>ClearLanding agent</h1>
+      <p class="caption">(operationalizing Azure infra and sovereign assessment)</p>
+    </div>
+    <div class="tagline">
+      <strong>Cleared for landing.</strong>
+      <span>An AI-powered Azure assessment for partners and their customers, built on GitHub Copilot</span>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <section class="claim">
+      <p class="head">Accelerate migration and modernization: cut assessment time <em>from weeks to hours.*</em></p>
+      <p class="sub">Landing-zone and governance assessments are typically scoped as 10-day to two-week engagements, much of it spent collecting evidence and writing. The ClearLanding agent drafts the scored, customer-ready report and remediation plan in one guided run of about 10–15 minutes*; the consultant validates and advises, so projects reach execution sooner.</p>
+    </section>
+
+    <section class="row two">
+      <div class="card">
+        <h2>The challenge</h2>
+        <p>Every Azure engagement starts with the same questions: <b>what do we have, is it ready, and what does it take to fix?</b> The evidence sits in Azure Policy, access assignments, Resource Graph, Advisor and Defender for Cloud, but it is scattered. Sovereignty, AI and migration add new requirements, and turning all of it into a costed plan takes days of expert work.</p>
+      </div>
+      <div class="card accent">
+        <h2>What the ClearLanding agent does</h2>
+        <p>An <b>AI assessment agent for GitHub Copilot CLI</b>. After a short scoping questionnaire it reads an Azure environment <b>read-only</b>, evaluates it against Microsoft best-practice checklists and frameworks, and delivers <b>Word, PDF and HTML</b> documents: a scored assessment report and a <b>remediation project plan with a partner time and cost estimate</b>. Findings come from evidence in the environment, not from self-assessment answers.</p>
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>Four assessment types in one run</h2>
+      <div class="row four flush">
+        <div class="type t-gov"><span class="k">Governance</span><h3>Landing zone and governance</h3><p class="q">Is our Azure foundation secure, governed and ready?</p><p>About 60 platform findings plus Azure Review Checklist results, scored across nine design areas into a 0–100 maturity score.</p></div>
+        <div class="type t-sov"><span class="k">Sovereignty</span><h3>Sovereignty readiness</h3><p class="q">What does it take to become sovereign?</p><p>Three targets: Sovereign Public Cloud (15 requirements), with confidential computing (9), and Sovereign Private Cloud on Azure Local (10). A score and ordered actions per target.</p></div>
+        <div class="type t-ai"><span class="k">AI security</span><h3>AI security risks</h3><p class="q">Is our AI estate protected?</p><p>Azure OpenAI, AI Foundry, Machine Learning and AI Search checked against 24 controls in six families, plus an AI risk register based on the OWASP Top 10 for LLM Applications.</p></div>
+        <div class="type t-mig"><span class="k">Migration</span><h3>Migration readiness</h3><p class="q">Are we ready to move workloads?</p><p>Azure Migrate (Azure Catalyst) and Dr Migrate readiness checklists, eight landing-zone prerequisites and the migration tooling already in place.</p></div>
+      </div>
+      <p class="note">Choose the layers, targets and checklists in the questionnaire. Each requirement is <b>met, partially met, a gap, no evidence</b> (never counted as a pass), <b>manual review</b> or <b>not applicable</b>, and comes with an action.</p>
+    </section>
+
+    <section class="block">
+      <h2>How it works</h2>
+      <div class="flow">
+        <div class="step"><b>1 · Scope</b><span>Short questionnaire: regulations, data classification, layers, sovereign target, checklists, day rates</span></div>
+        <div class="step"><b>2 · Collect</b><span>AzGovViz, Resource Graph, Advisor, Defender for Cloud (read-only), or the customer's AzGovViz export</span></div>
+        <div class="step"><b>3 · Evaluate</b><span>Checklists tested per resource; layer requirements checked against evidence</span></div>
+        <div class="step"><b>4 · Analyse</b><span>Scores, top risks by business impact, Now / Next / Later roadmap, traced to evidence</span></div>
+        <div class="step"><b>5 · Deliver</b><span>Assessment report, remediation project plan, questionnaire; Word, PDF, HTML</span></div>
+      </div>
+    </section>
+
+    <section class="row two">
+      <div class="card">
+        <h2>What you get</h2>
+        <ul>
+          <li><b>Assessment report:</b> executive summary, maturity and layer scores, top risks, Now / Next / Later roadmap, evidence for every finding</li>
+          <li><b>Remediation project plan:</b> work packages, dependencies, schedule, roles, acceptance criteria and a <b>partner time and cost estimate</b> with contingency and an indicative range</li>
+          <li><b>Questionnaire</b> as a Word form to send to the customer</li>
+          <li><b>Checklist export</b> for the official Azure Review Checklists workbook</li>
+          <li><b>Re-runs against a baseline</b> show score changes and progress</li>
+        </ul>
+        <div class="scale" role="list" aria-label="Maturity levels">
+          <div class="lvl l1" role="listitem"><b>Initial</b><span>&lt; 40</span></div>
+          <div class="lvl l2" role="listitem"><b>Developing</b><span>40–59</span></div>
+          <div class="lvl l3" role="listitem"><b>Defined</b><span>60–74</span></div>
+          <div class="lvl l4" role="listitem"><b>Managed</b><span>75–89</span></div>
+          <div class="lvl l5" role="listitem"><b>Optimized</b><span>≥ 90</span></div>
+        </div>
+      </div>
+      <div class="row flush">
+        <div class="card green">
+          <h2>For customers</h2>
+          <ul>
+            <li><b>Know where you stand</b> on governance, sovereignty, AI security and migration, measured from your own environment</li>
+            <li><b>Know what to fix first</b>, in business terms, with actions and owners</li>
+            <li><b>Low friction and safe:</b> read-only, nothing is changed, and business content is never read</li>
+          </ul>
+        </div>
+        <div class="card accent">
+          <h2>For partners</h2>
+          <ul>
+            <li><b>Shorter presales:</b> a scored, evidence-backed view early in the cycle, even before tenant access</li>
+            <li><b>Scoping built in:</b> the plan and estimate become the statement-of-work starting point</li>
+            <li><b>Follow-on work:</b> each gap maps to a landing-zone, security, sovereignty, AI or migration project</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <p class="position">Azure Catalyst plans the move. Azure Copilot agents run the estate. The ClearLanding agent shows the foundation is ready, and what to fix first.</p>
+
+  </div>
+  <p class="pagefoot">*Pilot estimates from initial testing, to be confirmed in partner pilots; run time depends on environment size, scope and selected layers, and consultant validation is additional. Continued overleaf: assessment scope, privacy and getting started.</p>
+  </section>
+
+  <!-- BACK -->
+  <section class="back">
+  <div class="band">
+    <h2>ClearLanding agent · Scope, privacy and getting started</h2>
+    <span>Cleared for landing.</span>
+  </div>
+
+  <div class="content">
+
+    <section class="block">
+      <h2>Assessment inventory</h2>
+      <div class="inv">
+        <div class="lab">Checklists and service guides<small>29 to choose from</small></div>
+        <div class="val">Azure Landing Zone (ALZ) · Well-Architected Framework (WAF) · Azure Proactive Resiliency Library (APRL) · AI Landing Zone · Azure OpenAI and Azure Machine Learning service guides · Azure Migrate (Azure Catalyst) readiness · Dr Migrate readiness · Identity · Key Vault · Data Security · AKS · Azure Virtual Desktop · App Service · API Management · Azure Storage · Application Delivery Networking · Azure Front Door · Container Registry Security · SAP on Azure · Azure VMware Solution · Service Bus · Service Fabric · Multitenancy · Azure Local · Azure Arc · Resiliency · Cost Optimization · Full WAF bundle</div>
+        <div class="lab">Frameworks and baselines<small>9</small></div>
+        <div class="val">Cloud Adoption Framework (CAF) · Well-Architected Framework · Sovereign Landing Zone controls L1, L2, L3 · Microsoft cloud security benchmark · Sovereignty Baseline – Global and Confidential policies · OWASP Top 10 for LLM Applications (2025) · MITRE ATLAS · NIST AI Risk Management Framework</div>
+        <div class="lab">Regulations and standards<small>15, to frame findings</small></div>
+        <div class="val">GDPR · NIS2 · DORA · EU AI Act · EU Data Act · ENS (Spain) · HIPAA · EUCS · BSI C5 · SecNumCloud · ISO/IEC 27001 · ISO/IEC 42001 · SOC 2 · PCI DSS · NIST Cybersecurity Framework 2.0</div>
+        <div class="lab">Geographic boundaries</div>
+        <div class="val">EU Data Boundary · European Economic Area · specific countries only · no geographic restriction</div>
+        <div class="lab">Design areas</div>
+        <div class="val"><b>Scored (governance):</b> Identity &amp; Access · Resource Organization · Governance &amp; Policy · Security · Network · Management &amp; Monitoring · Reliability &amp; Resiliency · Cost Management · Performance Efficiency. <b>Reviewed (AI security):</b> identity and access · network isolation and exfiltration · data protection and residency · threat protection and monitoring · responsible AI and content safety · AI governance and lifecycle</div>
+        <div class="lab">Tools and inputs</div>
+        <div class="val">Azure Governance Visualizer (AzGovViz) · Azure Resource Graph · Azure Advisor · Microsoft Defender for Cloud · Dr Migrate and Azure Catalyst input</div>
+      </div>
+      <p class="note">Findings help prioritise remediation and support professional review; they <b>do not certify compliance</b>. Items that the Azure control plane cannot show (decisions, contracts, processes, AI content filters) are flagged for manual review.</p>
+    </section>
+
+    <section class="row two">
+      <div class="card green">
+        <h2>Privacy: what the agent reads</h2>
+        <ul>
+          <li><b>Environment metadata only:</b> how the estate is configured (resource names, regions, SKUs, tags, network, policy, role and security settings), the same view a Reader has in the Azure portal</li>
+          <li><b>Never business content:</b> no files or blobs, database rows, key vault secrets, VM disks, log records, AI prompts or completions</li>
+          <li><b>Read-only by design:</b> only the Reader role is needed, so Azure itself blocks any change. The agent never creates, modifies or deletes resources or settings</li>
+          <li><b>Remediation stays with you:</b> the plan is a recommendation, carried out by the customer or its partner under the customer's own change management</li>
+        </ul>
+      </div>
+      <div class="card accent">
+        <h2>Privacy: where data is processed</h2>
+        <ul>
+          <li><b>Runs locally</b> on the assessor's machine. Nothing is deployed into the tenant and there is no ClearLanding back-end service</li>
+          <li><b>Results stay in a local run folder;</b> treat it as Confidential and agree storage and retention</li>
+          <li><b>AI analysis runs through GitHub Copilot.</b> For customer work use Copilot Business or Enterprise; EU-only processing is possible with GitHub Enterprise Cloud EU data residency and the Copilot data-residency policy enabled</li>
+          <li><b>AI is optional:</b> run the engine from a terminal to produce scored findings, checklist results and the remediation plan with no data sent to Copilot</li>
+          <li><b>Share less:</b> limit the scope to selected subscriptions, reduce user names in role data, or skip identity collection</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="row two">
+      <div class="card">
+        <h2>No tenant access yet?</h2>
+        <p>Start from the customer's <b>AzGovViz export</b> (output folder, zip or HTML report). The agent produces the same documents, labelled as an AzGovViz-only assessment: findings the export can answer are evaluated as with tenant access, scores are marked indicative, and an <b>Evidence coverage</b> section lists what is missing and how to complete the assessment.</p>
+      </div>
+      <div class="card">
+        <h2>Before a customer run</h2>
+        <ul>
+          <li>Agree scope, a named and time-bound Reader-only identity, and whether results may be processed by GitHub Copilot (plan, model and region)</li>
+          <li>Agree how IP addresses in network settings are handled: they are not masked, so skip the AI step if they must not be sent</li>
+          <li>Agree where the run folder is stored, for how long, and when access is removed</li>
+          <li>Follow the full pre-run checklist in the metadata inventory</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="block card">
+      <h2>Get started</h2>
+      <div class="row start-grid flush">
+        <div>
+          <p><b>Requirements:</b> GitHub Copilot CLI with a Copilot plan (each full assessment uses GitHub AI credits), Python 3.9+, PowerShell 7 for AzGovViz, Microsoft Edge or Google Chrome for the PDF, and a Word viewer. Azure: Reader on the tenant root management group or the scope you assess, or the customer's AzGovViz export.</p>
+          <div class="links">
+            <a href="https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent">Repository (open source, MIT)</a>
+            <a href="https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent/blob/main/versions/v2/docs/sample-report.pdf">Sample report</a>
+            <a href="https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent/blob/main/PRIVACY.md">Privacy statement</a>
+            <a href="https://github.com/Azure-ClearLanding-Agent/azure-clearlanding-agent/blob/main/METADATAINVENTORY.md">Metadata inventory</a>
+          </div>
+        </div>
+        <div>
+          <p><b>Install, check, then ask in natural language:</b></p>
+          <code class="cmd">copilot plugin marketplace add Azure-ClearLanding-Agent/azure-clearlanding-agent</code>
+          <code class="cmd">copilot plugin install azgovviz-assessment@azure-clearlanding-agent</code>
+          <code class="cmd">&gt; /azgov-doctor &lt;tenant-id&gt;</code>
+          <code class="cmd">&gt; Assess the Azure governance of tenant &lt;tenant-id&gt;</code>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    <div class="team">
+      <span class="team-label">Project team</span>
+      <span class="chip">Taras Kloba</span>
+      <span class="chip">Roman Russev</span>
+      <span class="chip">Abdelouhab Amri</span>
+      <span class="chip">Christian Burdea</span>
+    </div>
+    <span>The ClearLanding agent is not a Microsoft product or service. It supports assessments and does not replace professional judgment: a qualified professional should review all findings and recommendations before any change is made. The time and cost estimate is a starting point for scoping, not a quote. Sovereignty results support evidence for sovereignty requirements and are not a compliance attestation.</span>
+    <span>Powered by the open-source AzGovViz Assessment plugin for GitHub Copilot CLI, Azure Governance Visualizer (AzGovViz) and the Azure Review Checklists. Dr Migrate is a product of Altra; ClearLanding is not affiliated with Altra. Azure Migrate is now Azure Catalyst.</span>
+  </footer>
+  </section>
+
+</main>
+</body>
+</html>
