@@ -114,7 +114,7 @@ You can set the scope by telling the ClearLanding agent which checks to run and 
 - Roman Russev ([@RomanR-Tech](https://github.com/RomanR-Tech))
 - Abdelouhab Amri ([@AbdelouhabAMRI](https://github.com/AbdelouhabAMRI))
 - Christian Burdea
-- Neslihan Kalayci
+- Neslihan Kalayci ([@nkalayci](https://github.com/nkalayci))
 
 ## License
 
